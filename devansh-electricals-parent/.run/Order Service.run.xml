@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Order Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-order-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.order.OrderServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>

@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="API Gateway" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-api-gateway" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.gateway.ApiGatewayApplication" />
+    <method v="2" />
+  </configuration>
+</component>

@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Cart Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-cart-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.cart.CartServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>

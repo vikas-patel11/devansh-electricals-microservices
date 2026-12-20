@@ -1,0 +1,29 @@
+# Build output
+target/
+build/
+out/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Node / Next.js
+node_modules/
+.next/
+next-env.d.ts
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+logs/
+.DS_Store
+Thumbs.db

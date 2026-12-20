@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Payment Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-payment-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.payment.PaymentServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>

@@ -1,0 +1,95 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: USER-SERVICE
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devansh_users}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  # SMTP configuration — credentials come from the environment, never hardcoded.
+  # For local dev without a mail account, leave MAIL_USERNAME/MAIL_PASSWORD unset;
+  # email sending will fail and log a warning, but it never blocks registration
+  # or any other user operation (see EmailServiceImpl — @Async + caught exceptions).
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
+jwt:
+  # Must match the signing secret used by every resource service that verifies
+  # these tokens (Product, Cart, Order, ...); override via JWT_SECRET in every
+  # deployed environment.
+  secret: ${JWT_SECRET:devansh-electricals-secret-key-for-jwt-signing-must-be-long}
+  access-token-expiration: ${JWT_ACCESS_EXPIRATION:900000}       # 15 minutes in ms
+  refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800000} # 7 days in ms
+
+# Shared secret for /internal/** service-to-service calls (Notification Service).
+# Must match Notification Service's INTERNAL_API_KEY; override in every deployed environment.
+internal:
+  api-key: ${INTERNAL_API_KEY:devansh-internal-dev-key}
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8081}   # verification link base URL
+  email-verification-expiry: 24                     # hours
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+
+# NOTE: devansh.security.jwt-filter.enabled is intentionally NOT set here.
+# User Service keeps its own JwtAuthenticationFilter (DB-backed, catches disabled
+# accounts) instead of Devansh Common's shared StatelessJwtAuthenticationFilter —
+# enabling that property would register a second, redundant filter. The blacklist
+# (TokenBlacklistService) is unaffected: it activates purely on Redis being on the
+# classpath, so User Service and every resource service already share one blacklist.
+
+logging:
+  level:
+    root: INFO
+    com.devanshelectricals.user: INFO
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

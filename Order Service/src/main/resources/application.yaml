@@ -1,0 +1,84 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: ORDER-SERVICE
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devansh_orders}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Raw String, parsed per-listener into its own concrete event type —
+      # same reasoning as Inventory Service (see its application.yaml).
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # String, not JsonSerializer: everything Order Service publishes goes
+      # through the transactional outbox, which already serializes the event
+      # to a JSON string before it's ever handed to Kafka (see OutboxService).
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+jwt:
+  secret: ${JWT_SECRET:devansh-electricals-secret-key-for-jwt-signing-must-be-long}
+
+devansh:
+  security:
+    jwt-filter:
+      enabled: true
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+order:
+  # Saga timeout for the stock-reservation step (see ReservationTimeoutJob).
+  reservation-timeout-minutes: ${ORDER_RESERVATION_TIMEOUT_MINUTES:15}
+
+# Downstream services called synchronously during checkout (the caller's own
+# Bearer token is forwarded to cart-service and user-service on every call —
+# see CartServiceClient/UserServiceClient).
+cart-service:
+  base-url: ${CART_SERVICE_URL:http://localhost:8083}
+product-service:
+  base-url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+inventory-service:
+  base-url: ${INVENTORY_SERVICE_URL:http://localhost:8085}
+user-service:
+  base-url: ${USER_SERVICE_URL:http://localhost:8081}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+
+logging:
+  level:
+    root: INFO
+    com.devanshelectricals.order: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n"

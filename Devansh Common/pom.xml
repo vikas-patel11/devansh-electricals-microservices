@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Devansh Parent POM -->
+    <parent>
+        <groupId>com.devanshelectricals</groupId>
+        <artifactId>devansh-electricals-parent</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../devansh-electricals-parent/pom.xml</relativePath>
+    </parent>
+
+    <!-- Module Information -->
+    <artifactId>devansh-common</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Devansh Common</name>
+    <description>Shared utilities and common components for Devansh microservices</description>
+
+    <!-- Dependencies -->
+    <dependencies>
+
+        <!-- 2. Added Spring Boot Starter for main code -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Testing -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
+
+        <!--
+            Shared stateless JWT filter dependencies.
+            Marked optional/provided so they are NOT forced on services that do not
+            need security (e.g. Discovery Server). Services that enable the filter
+            must declare spring-security + jjwt themselves (they already do).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            Access-token blacklist (TokenBlacklistService) needs StringRedisTemplate.
+            Optional/provided: services without spring-boot-starter-data-redis on their
+            own classpath never pull this in, and TokenBlacklistService itself is only
+            registered when both the jwt-filter property is enabled AND Redis classes
+            are present (see its @ConditionalOnClass).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+    </dependencies>
+
+</project>

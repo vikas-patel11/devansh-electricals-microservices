@@ -1,0 +1,345 @@
+{
+  "info": {
+    "name": "Devansh Electricals — Product Service",
+    "description": "Product catalog APIs (port 8082).\n\nPublic endpoints need no auth. Admin endpoints need a Bearer token of an ADMIN user.\n\nUsage:\n1. Run 'Auth > Login (get admin token)' first — it auto-saves {{adminToken}}.\n2. Then call any Admin request; they inherit Bearer {{adminToken}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "userServiceUrl", "value": "http://localhost:8081" },
+    { "key": "adminToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth (User Service)",
+      "item": [
+        {
+          "name": "Login (get admin token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', body.data.accessToken);",
+                  "    console.log('adminToken saved, role =', body.data.role);",
+                  "} else {",
+                  "    console.warn('No accessToken in response');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"admin@devansh.com\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{userServiceUrl}}/api/auth/login",
+              "host": ["{{userServiceUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "identifier = email ya mobile number. Response ka accessToken automatically {{adminToken}} me save ho jata hai."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Public — Catalog",
+      "item": [
+        {
+          "name": "Search products",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products?query=wire&categoryId=1&brandId=1&page=0&size=12&sort=newest",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                { "key": "query", "value": "wire", "description": "Name search (optional)" },
+                { "key": "categoryId", "value": "1", "description": "Optional", "disabled": true },
+                { "key": "brandId", "value": "1", "description": "Optional — only products having active variants of this brand", "disabled": true },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "12", "description": "1..100" },
+                { "key": "sort", "value": "newest", "description": "newest | name" }
+              ]
+            },
+            "description": "Active products only. Paged response."
+          }
+        },
+        {
+          "name": "Get product detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "1"]
+            },
+            "description": "404 for inactive/unknown product. Cached in Redis (product-detail, 10 min)."
+          }
+        },
+        {
+          "name": "Compare variants",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/compare?variantIds=1&variantIds=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "compare"],
+              "query": [
+                { "key": "variantIds", "value": "1" },
+                { "key": "variantIds", "value": "2" }
+              ]
+            },
+            "description": "2 se 4 distinct variants, sab same product ke hone chahiye (e.g. 1.5mm vs 2.5mm wire of different brands)."
+          }
+        },
+        {
+          "name": "List active categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "categories"]
+            }
+          }
+        },
+        {
+          "name": "List active brands",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/brands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "brands"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Admin — Categories",
+      "auth": {
+        "type": "bearer",
+        "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+      },
+      "item": [
+        {
+          "name": "Create category",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Wires & Cables\",\n  \"description\": \"House wiring, flexible and armoured cables\",\n  \"imageUrl\": \"https://cdn.devansh.com/categories/wires.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "categories"]
+            },
+            "description": "409 if name already exists."
+          }
+        },
+        {
+          "name": "Update category",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Wires & Cables\",\n  \"description\": \"Updated description\",\n  \"imageUrl\": \"https://cdn.devansh.com/categories/wires.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/categories/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "categories", "1"]
+            }
+          }
+        },
+        {
+          "name": "Deactivate category",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/categories/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "categories", "1"]
+            },
+            "description": "Soft delete — 204 No Content."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Admin — Brands",
+      "auth": {
+        "type": "bearer",
+        "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+      },
+      "item": [
+        {
+          "name": "Create brand",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Polycab\",\n  \"description\": \"Polycab India Ltd.\",\n  \"logoUrl\": \"https://cdn.devansh.com/brands/polycab.png\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/brands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "brands"]
+            },
+            "description": "409 if name already exists."
+          }
+        },
+        {
+          "name": "Update brand",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Polycab\",\n  \"description\": \"Updated description\",\n  \"logoUrl\": \"https://cdn.devansh.com/brands/polycab.png\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/brands/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "brands", "1"]
+            }
+          }
+        },
+        {
+          "name": "Deactivate brand",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/brands/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "brands", "1"]
+            },
+            "description": "Soft delete — 204 No Content."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin — Products",
+      "auth": {
+        "type": "bearer",
+        "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+      },
+      "item": [
+        {
+          "name": "Create product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"FR House Wire\",\n  \"description\": \"Flame retardant single-core copper wire for house wiring\",\n  \"categoryId\": 1,\n  \"imageUrls\": [\n    \"https://cdn.devansh.com/products/fr-wire-1.jpg\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin"]
+            },
+            "description": "categoryId must be an ACTIVE category, warna 404."
+          }
+        },
+        {
+          "name": "Update product",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"FR House Wire\",\n  \"description\": \"Updated description\",\n  \"categoryId\": 1,\n  \"imageUrls\": [\n    \"https://cdn.devansh.com/products/fr-wire-1.jpg\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "1"]
+            }
+          }
+        },
+        {
+          "name": "Deactivate product",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "1"]
+            },
+            "description": "Soft delete — 204 No Content. Product search/detail se hat jata hai."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Admin — Variants",
+      "auth": {
+        "type": "bearer",
+        "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+      },
+      "item": [
+        {
+          "name": "Create variant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"brandId\": 1,\n  \"sku\": \"POLY-FR-1.5MM-90M\",\n  \"price\": 1450.00,\n  \"specifications\": \"1.5 sq mm, 90m coil, FR PVC insulated, copper\",\n  \"unit\": \"coil\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/variants",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "variants"]
+            },
+            "description": "SKU unique hona chahiye (409 on duplicate). Publishes PRODUCT_VARIANT_CREATED Kafka event after commit."
+          }
+        },
+        {
+          "name": "Update variant",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"brandId\": 1,\n  \"sku\": \"POLY-FR-2.5MM-90M\",\n  \"price\": 2250.00,\n  \"specifications\": \"2.5 sq mm, 90m coil, FR PVC insulated, copper\",\n  \"unit\": \"coil\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/variants/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "variants", "1"]
+            },
+            "description": "Publishes PRODUCT_VARIANT_UPDATED Kafka event after commit."
+          }
+        },
+        {
+          "name": "Deactivate variant",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/products/admin/variants/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "admin", "variants", "1"]
+            },
+            "description": "204 No Content. Publishes PRODUCT_VARIANT_DEACTIVATED Kafka event after commit."
+          }
+        }
+      ]
+    }
+  ]
+}

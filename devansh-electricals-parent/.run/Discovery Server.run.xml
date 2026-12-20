@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Discovery Server" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-discovery-server" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.discovery.DiscoveryServerApplication" />
+    <method v="2" />
+  </configuration>
+</component>

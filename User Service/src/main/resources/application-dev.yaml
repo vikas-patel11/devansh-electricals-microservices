@@ -1,0 +1,11 @@
+# Local-development-only overlay. Activate with SPRING_PROFILES_ACTIVE=dev.
+# Never enable this profile in a deployed environment — it logs SQL bind
+# values (emails, mobile numbers, tokens) in full.
+spring:
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE

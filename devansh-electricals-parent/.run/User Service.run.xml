@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="User Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-user-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.user.UserServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>

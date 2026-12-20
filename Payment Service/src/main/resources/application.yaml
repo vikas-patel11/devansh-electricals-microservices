@@ -1,0 +1,80 @@
+server:
+  port: ${SERVER_PORT:8086}
+
+spring:
+  application:
+    name: PAYMENT-SERVICE
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devansh_payments}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: payment-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+
+# ── Payment provider ────────────────────────────────────────────────────────
+# "mock" (default): local adapter, no network call, no real money — used
+#   because no Razorpay credentials are available in this environment.
+#   Set PAYMENT_MOCK_ALWAYS_SUCCEED=false to exercise the failure path
+#   (stock release + PAYMENT_FAILED order) end to end.
+# "razorpay": set PAYMENT_PROVIDER=razorpay plus RAZORPAY_KEY_ID,
+#   RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET (sandbox keys from the
+#   Razorpay dashboard), and point the dashboard's webhook at
+#   POST {gateway}/api/payments/webhook for payment.captured / payment.failed.
+payment:
+  provider: ${PAYMENT_PROVIDER:mock}
+  mock:
+    always-succeed: ${PAYMENT_MOCK_ALWAYS_SUCCEED:true}
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+
+jwt:
+  secret: ${JWT_SECRET:devansh-electricals-secret-key-for-jwt-signing-must-be-long}
+
+devansh:
+  security:
+    jwt-filter:
+      enabled: true
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.devanshelectricals.payment: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n"

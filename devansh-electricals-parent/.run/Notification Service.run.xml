@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Notification Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-notification-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.notification.NotificationServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>
