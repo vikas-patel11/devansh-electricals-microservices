@@ -26,6 +26,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         // Sales reports and cancelling a bill are for the shop owner only.
                         .requestMatchers("/api/inventory/admin/reports/**").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory/admin/daily-cash/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/inventory/admin/offline-sales/*/void").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/inventory/admin/shop-settings").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/inventory/admin/suppliers/*/payments").hasRole("ADMIN")

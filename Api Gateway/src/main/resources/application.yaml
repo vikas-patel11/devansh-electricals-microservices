@@ -137,6 +137,17 @@ spring:
                     name: notificationServiceCB
                     fallbackUri: forward:/fallback/notification-service
 
+            # ── Rental Service ──────────────────────────────────────────────────
+            - id: rental-service
+              uri: lb://RENTAL-SERVICE
+              predicates:
+                - Path=/api/rentals/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: rentalServiceCB
+                    fallbackUri: forward:/fallback/rental-service
+
 resilience4j:
   circuitbreaker:
     configs:

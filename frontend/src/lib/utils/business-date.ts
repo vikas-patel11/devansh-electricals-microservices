@@ -33,6 +33,18 @@ export function currentYear(): number {
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** Inclusive calendar months between ISO dates, returned as yyyy-MM. */
+export function monthsBetween(start: string, end: string): string[] {
+  const monthPattern = /^\d{4}-(0[1-9]|1[0-2])(?:-\d{2})?$/;
+  if (!monthPattern.test(start) || !monthPattern.test(end)) return [];
+  const first = Number(start.slice(0, 4)) * 12 + Number(start.slice(5, 7)) - 1;
+  const last = Number(end.slice(0, 4)) * 12 + Number(end.slice(5, 7)) - 1;
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
+    const month = first + index;
+    return `${String(Math.floor(month / 12)).padStart(4, "0")}-${String(month % 12 + 1).padStart(2, "0")}`;
+  });
+}
+
 /** "2 Dec" / "2 Dec 2026" from yyyy-MM-dd. */
 export function formatDay(iso: string, withYear = false): string {
   const [y, m, d] = iso.split("-").map(Number);

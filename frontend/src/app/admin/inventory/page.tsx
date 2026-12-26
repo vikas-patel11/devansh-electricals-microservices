@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { inventoryApi } from "@/lib/api/endpoints";
+import { catalogApi, inventoryApi } from "@/lib/api/endpoints";
 import { cn } from "@/lib/utils";
 import { applyServerErrors } from "@/lib/utils/form-errors";
 import { formatDate } from "@/lib/utils/format";
@@ -191,7 +191,7 @@ function HistoryDialog({ item, onClose }: { item: Inventory; onClose: () => void
 
 // ─────────────────────────────────────────────────────────────── page
 
-const HEAD = ["SKU", "Variant", "Available", "Reserved", "Min level", "Status", "Updated", ""];
+const HEAD = ["Product / variant", "SKU", "Available", "Reserved", "Min level", "Status", "Updated", ""];
 
 type Action = { kind: "stock"; item: Inventory; mode: StockMode } | { kind: "threshold"; item: Inventory } | { kind: "history"; item: Inventory };
 
@@ -199,6 +199,10 @@ export default function AdminInventoryPage() {
   const qc = useQueryClient();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState("");
+  const [productId, setProductId] = useState("");
+  const [variantId, setVariantId] = useState("");
   const [filter, setFilter] = useState<InventoryFilter>("ALL");
   const [page, setPage] = useState(0);
   const [recentPage, setRecentPage] = useState(0);
@@ -206,9 +210,23 @@ export default function AdminInventoryPage() {
 
   const summary = useQuery({ queryKey: ["admin", "inventory", "summary"], queryFn: inventoryApi.summary });
   const list = useQuery({
-    queryKey: ["admin", "inventory", "list", search, filter, page],
-    queryFn: () => inventoryApi.list({ search, filter, page, size: 20 }),
+    queryKey: ["admin", "inventory", "list", search, category, brand, productId, variantId, filter, page],
+    queryFn: () => inventoryApi.list({
+      search, category, brand,
+      product: products.data?.content.find((item) => String(item.id) === productId)?.name,
+      variantId: variantId ? Number(variantId) : undefined,
+      filter, page, size: 20,
+    }),
     placeholderData: keepPreviousData,
+  });
+  const categories = useQuery({ queryKey: ["catalog", "categories"], queryFn: catalogApi.categories, staleTime: 5 * 60_000 });
+  const brands = useQuery({ queryKey: ["catalog", "brands"], queryFn: catalogApi.brands, staleTime: 5 * 60_000 });
+  const products = useQuery({ queryKey: ["catalog", "inventory-products"], queryFn: () => catalogApi.search({ page: 0, size: 100, sort: "name" }), staleTime: 5 * 60_000 });
+  const selectedProduct = useQuery({
+    queryKey: ["catalog", "product", productId],
+    queryFn: () => catalogApi.product(Number(productId)),
+    enabled: Boolean(productId),
+    staleTime: 5 * 60_000,
   });
   const recent = useQuery({
     queryKey: ["admin", "inventory", "recent", recentPage],
@@ -236,7 +254,7 @@ export default function AdminInventoryPage() {
     <>
       <AdminPageHeader
         title="Inventory"
-        description="Stock goes down automatically when an order is paid, and comes back if a paid order is cancelled before dispatch. Record deliveries with Stock in, and corrections with Adjust."
+        description="Filter stock independently by category, company, product or exact variant. Every row shows its full catalogue identity and live stock."
         crumbs={[{ href: "/admin/inventory", label: "Inventory" }]}
         actions={
           <Button variant="outline" onClick={() => resync.mutate()} disabled={resync.isPending} title="Create inventory records for any product variants that don't have one yet">
@@ -254,7 +272,7 @@ export default function AdminInventoryPage() {
         <SummaryCard label="Units reserved" value={s?.unitsReserved} loading={summary.isLoading} />
       </section>
 
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-3 rounded-xl border border-line bg-white p-3">
         <form
           className="flex w-full max-w-sm gap-2"
           role="search"
@@ -265,14 +283,32 @@ export default function AdminInventoryPage() {
           }}
         >
           <label htmlFor="inv-search" className="sr-only">
-            Search by SKU or variant ID
+            Search inventory
           </label>
-          <Input id="inv-search" placeholder="SKU or variant ID" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="h-10 bg-white" />
+          <Input id="inv-search" placeholder="Product, SKU, brand, category or variant" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="h-10 bg-white" />
           <Button type="submit" variant="outline" size="lg">
             <Search aria-hidden /> Search
           </Button>
         </form>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by stock status">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <select aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(0); }} className="h-10 rounded-md border border-line bg-white px-3 text-sm text-ink">
+            <option value="">All categories</option>
+            {categories.data?.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+          </select>
+          <select aria-label="Filter by brand" value={brand} onChange={(e) => { setBrand(e.target.value); setPage(0); }} className="h-10 rounded-md border border-line bg-white px-3 text-sm text-ink">
+            <option value="">All brands</option>
+            {brands.data?.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+          </select>
+          <select aria-label="Filter by product" value={productId} onChange={(e) => { setProductId(e.target.value); setVariantId(""); setPage(0); }} className="h-10 rounded-md border border-line bg-white px-3 text-sm text-ink">
+            <option value="">All products</option>
+            {products.data?.content.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <select aria-label="Filter by variant" value={variantId} disabled={!productId || selectedProduct.isLoading} onChange={(e) => { setVariantId(e.target.value); setPage(0); }} className="h-10 rounded-md border border-line bg-white px-3 text-sm text-ink disabled:cursor-not-allowed disabled:bg-surface">
+            <option value="">{productId ? "All variants of this product" : "Choose a product first"}</option>
+            {selectedProduct.data?.variants.map((item) => <option key={item.id} value={item.id}>{[item.brandName, item.size, item.color, item.unit, item.sku].filter(Boolean).join(" · ")}</option>)}
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by stock status">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -311,12 +347,13 @@ export default function AdminInventoryPage() {
             const st = stockStatus(item);
             return (
               <tr key={item.variantId} className="hover:bg-surface/60">
-                <Td className="font-mono text-xs">
-                  <Link href={`/admin/products/${item.productId}`} className="text-navy hover:underline">
-                    {item.sku}
+                <Td>
+                  <Link href={`/admin/products/${item.productId}`} className="font-semibold text-navy hover:underline">
+                    {item.productName || "Unnamed product"}
                   </Link>
+                  <p className="mt-0.5 text-xs text-subtle">{[item.categoryName, item.brandName, item.variantLabel].filter(Boolean).join(" · ") || "Variant details not synced yet"}</p>
                 </Td>
-                <Td className="tabular-nums">#{item.variantId}</Td>
+                <Td className="font-mono text-xs">{item.sku}<span className="block pt-0.5 text-subtle">#{item.variantId}</span></Td>
                 <Td className="font-semibold tabular-nums">{item.availableQuantity}</Td>
                 <Td className="tabular-nums text-subtle">{item.reservedQuantity}</Td>
                 <Td className="tabular-nums text-subtle">{item.lowStockThreshold}</Td>

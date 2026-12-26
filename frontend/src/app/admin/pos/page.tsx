@@ -62,6 +62,7 @@ export default function CounterBillingPage() {
   const [paidNow, setPaidNow] = useState("");
   const [gstin, setGstin] = useState("");
   const [pos, setPos] = useState("");
+  const [receiptPaymentDetails, setReceiptPaymentDetails] = useState<"NONE" | "UPI" | "BANK" | "BOTH">("NONE");
   const settings = useShopSettings();
 
   const addItem = (item: Inventory) => {
@@ -171,7 +172,7 @@ export default function CounterBillingPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section className="space-y-4">
-          <VariantPicker onPick={addItem} autoFocus />
+          <VariantPicker onPick={addItem} autoFocus showFilters placeholder="Search product, company, size or SKU…" />
 
           <div className="overflow-x-auto rounded-xl border border-line bg-white">
             <table className="w-full min-w-[40rem] text-sm">
@@ -289,6 +290,14 @@ export default function CounterBillingPage() {
               ))}
             </div>
           </fieldset>
+          <Field id="receipt-payment-details" label="Payment details on printed receipt" hint="Keep private by default; choose only what this customer needs.">
+            <NativeSelect id="receipt-payment-details" value={receiptPaymentDetails} onChange={(e) => setReceiptPaymentDetails(e.target.value as "NONE" | "UPI" | "BANK" | "BOTH")}>
+              <option value="NONE">Do not print payment details</option>
+              <option value="UPI">UPI ID only</option>
+              <option value="BANK">Bank details only</option>
+              <option value="BOTH">Bank details and UPI ID</option>
+            </NativeSelect>
+          </Field>
           {payment === "CREDIT" && (
             <Field id="paid-now" label="Paid now (optional)" hint={`The rest (${formatPrice(Math.max(0, totals.total - (Number(paidNow) || 0)))}) goes on ${account?.name ?? "the customer"}'s account`}>
               <Input id="paid-now" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} className="h-9" placeholder="0" />
@@ -333,8 +342,19 @@ export default function CounterBillingPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDone(null)}>New bill</Button>
-              <Button onClick={() => { if (!printBill(done, settings.data)) toast.error("Allow pop-ups to print the bill"); }}>
+              <Button variant="outline" onClick={() => { setDone(null); setReceiptPaymentDetails("NONE"); }}>New bill</Button>
+              <Button onClick={() => {
+                const receiptSettings = !settings.data || receiptPaymentDetails === "BOTH"
+                  ? settings.data
+                  : {
+                    ...settings.data,
+                    bankName: receiptPaymentDetails === "UPI" || receiptPaymentDetails === "NONE" ? null : settings.data.bankName,
+                    bankAccountNumber: receiptPaymentDetails === "UPI" || receiptPaymentDetails === "NONE" ? null : settings.data.bankAccountNumber,
+                    bankIfsc: receiptPaymentDetails === "UPI" || receiptPaymentDetails === "NONE" ? null : settings.data.bankIfsc,
+                    upiId: receiptPaymentDetails === "BANK" || receiptPaymentDetails === "NONE" ? null : settings.data.upiId,
+                  };
+                if (!printBill(done, receiptSettings)) toast.error("Allow pop-ups to print the bill");
+              }}>
                 <Printer aria-hidden /> Print
               </Button>
             </div>

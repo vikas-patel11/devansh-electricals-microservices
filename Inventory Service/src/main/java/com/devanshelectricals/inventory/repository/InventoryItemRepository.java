@@ -35,8 +35,8 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
     List<InventoryItem> findLowStockItems();
 
     /**
-     * Admin stock list. {@code pattern} is a lower-case LIKE pattern on SKU ("%" for all);
-     * {@code raw} also matches an exact variant id. {@code filter} is one of
+     * Admin stock list. {@code pattern} searches catalog text and SKU; the other
+     * patterns constrain the catalog snapshot. {@code raw} also matches an exact variant id. {@code filter} is one of
      * ALL, IN_STOCK, LOW, OUT, INACTIVE.
      */
     @Query(value = """
@@ -44,7 +44,13 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
              WHERE (LOWER(i.sku) LIKE :pattern
                     OR LOWER(COALESCE(i.productName, '')) LIKE :pattern
                     OR LOWER(COALESCE(i.brandName, '')) LIKE :pattern
+                    OR LOWER(COALESCE(i.categoryName, '')) LIKE :pattern
+                    OR LOWER(COALESCE(i.variantLabel, '')) LIKE :pattern
                     OR CAST(i.variantId AS String) = :raw)
+               AND LOWER(COALESCE(i.categoryName, '')) LIKE :categoryPattern
+               AND LOWER(COALESCE(i.brandName, '')) LIKE :brandPattern
+               AND LOWER(COALESCE(i.productName, '')) LIKE :productPattern
+               AND (:variantId IS NULL OR i.variantId = :variantId)
                AND (:filter = 'ALL'
                     OR (:filter = 'IN_STOCK' AND i.active = true AND i.availableQuantity > i.lowStockThreshold)
                     OR (:filter = 'LOW'      AND i.active = true AND i.availableQuantity > 0 AND i.availableQuantity <= i.lowStockThreshold)
@@ -52,6 +58,10 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
                     OR (:filter = 'INACTIVE' AND i.active = false))
             """)
     Page<InventoryItem> search(@Param("pattern") String pattern, @Param("raw") String raw,
+                               @Param("categoryPattern") String categoryPattern,
+                               @Param("brandPattern") String brandPattern,
+                               @Param("productPattern") String productPattern,
+                               @Param("variantId") Long variantId,
                                @Param("filter") String filter, Pageable pageable);
 
     /** One row: total, inactive, out-of-stock, low-stock, units available, units reserved. */

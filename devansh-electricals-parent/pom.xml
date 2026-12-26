@@ -69,6 +69,7 @@
 		<module>../Payment Service</module>
 		<module>../Shipping Service</module>
 		<module>../Notification Service</module>
+		<module>../Rental Service</module>
 	</modules>
 
 </project>

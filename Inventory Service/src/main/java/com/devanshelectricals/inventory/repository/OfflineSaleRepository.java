@@ -9,9 +9,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Repository
 public interface OfflineSaleRepository extends JpaRepository<OfflineSale, Long> {
+    List<OfflineSale> findBySaleDate(LocalDate date);
 
     /** pattern: lower-case LIKE on bill number / customer name / phone ("%" for all). */
     @Query("""

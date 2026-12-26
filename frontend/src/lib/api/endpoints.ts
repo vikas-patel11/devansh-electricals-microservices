@@ -1,5 +1,6 @@
 import { api, authRoute } from "./client";
 import type { Challan, ChallanDirection, ChallanInput, ConvertChallanInput } from "@/types/challan";
+import type { CashDay, CashMovement, DailyCashSummary, DailyOnlinePayments } from "@/types/daily-cash";
 import type {
   Address,
   AddressInput,
@@ -125,9 +126,9 @@ export const inventoryApi = {
   /** Public: shop name and UPI ID for paying by QR at checkout. */
   shopPaymentInfo: () => api<ShopPaymentInfo>("/api/inventory/shop-info"),
   lowStock: () => api<Inventory[]>("/api/inventory/admin/low-stock"),
-  list: (params: { search?: string; filter?: InventoryFilter; page?: number; size?: number }) =>
+  list: (params: { search?: string; category?: string; brand?: string; product?: string; variantId?: number; filter?: InventoryFilter; page?: number; size?: number }) =>
     api<PagedResponse<Inventory>>("/api/inventory/admin/items", {
-      query: { search: params.search || undefined, filter: params.filter ?? "ALL", page: params.page ?? 0, size: params.size ?? 20 },
+      query: { search: params.search || undefined, category: params.category || undefined, brand: params.brand || undefined, product: params.product || undefined, variantId: params.variantId, filter: params.filter ?? "ALL", page: params.page ?? 0, size: params.size ?? 20 },
     }),
   summary: () => api<InventorySummary>("/api/inventory/admin/summary"),
   movements: (variantId: number, page = 0, size = 20) =>
@@ -150,6 +151,13 @@ export const inventoryApi = {
 type DateRange = { from?: string; to?: string };
 
 export const shopApi = {
+  dailyCash: (date: string) => api<DailyCashSummary>(`/api/inventory/admin/daily-cash/${date}`),
+  saveCashDay: (date: string, input: { openingCash: number; countedCash: number | null; note: string; version: number | null }) =>
+    api<CashDay>(`/api/inventory/admin/daily-cash/${date}`, { method: "PUT", body: input }),
+  addCashMovement: (date: string, input: { direction: "IN" | "OUT"; amount: number; reason: string }) =>
+    api<CashMovement>(`/api/inventory/admin/daily-cash/${date}/movements`, { method: "POST", body: input }),
+  voidCashMovement: (date: string, id: number, reason: string) =>
+    api<void>(`/api/inventory/admin/daily-cash/${date}/movements/${id}/void`, { method: "POST", body: { reason } }),
   // counter billing
   createBill: (input: OfflineSaleInput) => api<OfflineSale>("/api/inventory/admin/offline-sales", { method: "POST", body: input }),
   bills: (p: DateRange & { search?: string; page?: number; size?: number }) =>
@@ -237,6 +245,7 @@ export const orderApi = {
 
 export const paymentApi = {
   forOrder: (orderId: number) => api<Payment>(`/api/payments/order/${orderId}`),
+  daily: (date: string) => api<DailyOnlinePayments>("/api/payments/admin/daily", { query: { date } }),
 };
 
 export const shipmentApi = {

@@ -5,6 +5,7 @@ import com.devanshelectricals.common.response.ApiResponse;
 import com.devanshelectricals.payment.dto.PaymentResponse;
 import com.devanshelectricals.payment.dto.RefundRequest;
 import com.devanshelectricals.payment.service.PaymentService;
+import com.devanshelectricals.payment.service.DailyPaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -13,8 +14,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/payments")
@@ -24,6 +27,12 @@ import org.springframework.web.bind.annotation.*;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final DailyPaymentService dailyPayments;
+
+    @GetMapping(value = "/admin/daily", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<DailyPaymentService.Summary> daily(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ApiResponse.success("Daily online payments", dailyPayments.summary(date));
+    }
 
     /**
      * Provider callback. Public at the security layer on purpose — it is

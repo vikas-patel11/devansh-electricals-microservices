@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Rental Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
+    <module name="devansh-rental-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.rental.RentalServiceApplication" />
+    <method v="2" />
+  </configuration>
+</component>

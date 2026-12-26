@@ -4,6 +4,13 @@ import {
   Bell,
   BookUser,
   Boxes,
+  Building2,
+  ChartPie,
+  ContactRound,
+  DoorOpen,
+  FileSignature,
+  IndianRupee,
+  ReceiptIndianRupee,
   Factory,
   FileBadge,
   Calculator,
@@ -62,6 +69,7 @@ export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/pos", label: "Counter billing", icon: Calculator, roles: BOTH },
       { href: "/admin/sales", label: "Sales & bills", icon: ReceiptText, roles: BOTH },
+      { href: "/admin/daily-cash", label: "Daily cash & sales", icon: IndianRupee, roles: ADMIN },
       { href: "/admin/challans", label: "Delivery challans", icon: Truck, roles: BOTH },
       { href: "/admin/khata", label: "Customer accounts", icon: BookUser, roles: BOTH },
       { href: "/admin/purchases", label: "Purchases", icon: PackagePlus, roles: BOTH },
@@ -79,6 +87,18 @@ export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    // Owner's gala/shop rentals (Rental Service). Rental income and tenant KYC are ADMIN-only.
+    section: "Rentals",
+    items: [
+      { href: "/admin/rentals", label: "Rent dashboard", icon: Building2, roles: ADMIN },
+      { href: "/admin/rentals/units", label: "Properties & units", icon: DoorOpen, roles: ADMIN },
+      { href: "/admin/rentals/tenants", label: "Tenants", icon: ContactRound, roles: ADMIN },
+      { href: "/admin/rentals/leases", label: "Leases", icon: FileSignature, roles: ADMIN },
+      { href: "/admin/rentals/billing", label: "Rent invoices & payments", icon: ReceiptIndianRupee, roles: ADMIN },
+      { href: "/admin/rentals/reports", label: "Rental reports", icon: ChartPie, roles: ADMIN },
+    ],
+  },
+  {
     section: "People",
     items: [
       { href: "/admin/customers", label: "Customers", icon: Users, roles: ADMIN },
@@ -89,6 +109,12 @@ export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
 ];
 
 function NavLinks({ pathname, role, onNavigate }: { pathname?: string; role?: UserRole; onNavigate?: () => void }) {
+  // Only the most specific match is active, so /admin/rentals/leases doesn't also light up /admin/rentals.
+  const activeHref = pathname
+    ? ADMIN_NAV.flatMap((g) => g.items.map((i) => i.href))
+        .filter((href) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)))
+        .sort((a, b) => b.length - a.length)[0]
+    : undefined;
   return (
     <nav aria-label="Admin" className="space-y-6">
       {ADMIN_NAV.map((group) => {
@@ -99,7 +125,7 @@ function NavLinks({ pathname, role, onNavigate }: { pathname?: string; role?: Us
             <p className="px-3 pb-2 text-[11px] font-bold tracking-[0.14em] text-white/40 uppercase">{group.section}</p>
             <ul className="space-y-0.5">
               {items.map(({ href, label, icon: Icon }) => {
-                const active = pathname ? (href === "/admin" ? pathname === href : pathname.startsWith(href)) : false;
+                const active = href === activeHref;
                 return (
                   <li key={href}>
                     <Link

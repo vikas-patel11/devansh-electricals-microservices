@@ -19,6 +19,7 @@ Tracks the master implementation prompt across all 12 modules. Updated as work p
 | 7 | Shipping Service | ⏳ Pending |
 | 8 | Notification Service | ⏳ Pending |
 | 9 | Integration verification | ⏳ Pending |
+| 10 | Rental Service (gala/shop rentals) | ✅ Done (compiles, billing flow tests pass on H2) |
 
 ---
 
@@ -82,7 +83,7 @@ One topic per event type (constants in `AppConstants`), each carrying exactly on
 - Port **8085**. Consumer group id: `inventory-service`.
 
 ## Service ports (finalized)
-Discovery 8761 · Gateway 8080 · User 8081 · Product 8082 · Cart 8083 · Order 8084 · Inventory 8085 · Payment 8086 · Shipping 8087 · Notification 8088
+Discovery 8761 · Gateway 8080 · User 8081 · Product 8082 · Cart 8083 · Order 8084 · Inventory 8085 · Payment 8086 · Shipping 8087 · Notification 8088 · Rental 8089
 
 ## Phase 4 — Cart Service: what was built
 
@@ -146,6 +147,19 @@ Port **8084**, app name `ORDER-SERVICE`, consumer group `order-service`. Its own
 **Known gap:** cancelling an already-`CONFIRMED` order refunds the money, but the stock had already been permanently deducted, so the release is a no-op — returned goods are restocked by an admin stock-in, not automatically.
 
 **Compilation:** `mvnw compile` across Common, Kafka Contract, Gateway, User, Product, Cart, Inventory, Order, Payment — **succeeds**.
+
+## Rental Service: what was built
+Separate service for the owner's gala/shop rentals (port 8089, DB `devansh_rental`, gateway `/api/rentals/**`, ADMIN only). Commercial-first; each property is tagged COMMERCIAL/RESIDENTIAL so residential can use the same model later.
+
+- **Model**: property → unit (gala/shop/office/godown…, status VACANT/OCCUPIED/NOTICE_PERIOD/MAINTENANCE) · tenant (+ KYC document records: type, number, expiry, verified, link to the file; no file storage) · lease (DRAFT → ACTIVE → NOTICE → EXPIRED/TERMINATED, or RENEWED into a new lease).
+- **Billing**: one RENT invoice per lease per month (unique lease+month, so the nightly job is idempotent), prorated by days in the first/last month, optional GST on rent. One-off charges (maintenance, electricity, opening arrears). Due day 1–28 + grace days → OVERDUE; late fee (flat or % of unpaid) added once.
+- **Collections**: cash/UPI/bank/cheque/TDS. Payments settle the oldest dues first; the rest is an advance used by later invoices automatically. Void reverses allocations. A renewed lease and its predecessors are one account (payments and advances flow across the chain).
+- **Deposit**: ledger per lease (received, used for dues → creates a receipt, deducted, refunded, forfeited, moved to renewal). Can't take out more than is held.
+- **Rent changes**: scheduled revisions + automatic escalation (% every N months), applied by the nightly job; history kept.
+- **Jobs** (zone `rental.zone`, IST): 00:30 rent changes → this month's invoices → overdue/late fees; 09:00 reminders (due in 3 days, overdue every 7 days, agreement ending in 30/7 days), deduplicated by a reminder log. Both can be run from the admin dashboard.
+- **Notifications**: `NotificationRequestedEvent` with the tenant's email in `recipientEmail` and `userId` null (tenants aren't app users). New templates in Notification Service: `RENT_INVOICE_ISSUED`, `RENT_DUE_REMINDER`, `RENT_OVERDUE`, `RENT_PAYMENT_RECEIVED`, `RENT_LEASE_EXPIRING`, `RENT_DEPOSIT_REFUNDED`. SMS off by default (`RENTAL_SMS_ENABLED`).
+- **Reports**: dashboard (occupancy, rent roll, billed/collected this month, outstanding/overdue, deposits, expiring/ended agreements), arrears ageing (0–30/31–60/61–90/90+), collections by mode/month/property, unit-wise income, deposits.
+- **Admin UI**: `/admin/rentals` (dashboard, units, tenants, leases + lease detail, invoices & payments, reports).
 
 ## Next step when resuming
 Phase 7: Shipping Service.

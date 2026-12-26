@@ -84,6 +84,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return json?.data as T;
 }
 
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await fetch(`/api/bff${path}`, { headers: { Accept: "application/octet-stream" } });
+  if (!res.ok || !res.headers.get("content-type")?.toLowerCase().startsWith("application/octet-stream")) {
+    const json = (await res.json().catch(() => null)) as ApiResponse<unknown> | null;
+    throw new ApiClientError(res.ok ? "Unexpected response while downloading the bill." : messageFor(res.status, json), res.status);
+  }
+  return res.blob();
+}
+
 /** For the cookie-managing auth routes (/api/auth/*), which are not under /api/bff. */
 export async function authRoute<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {

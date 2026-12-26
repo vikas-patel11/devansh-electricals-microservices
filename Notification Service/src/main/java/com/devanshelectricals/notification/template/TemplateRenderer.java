@@ -15,8 +15,11 @@ public class TemplateRenderer {
 
     public RenderedMessage render(String templateKey, Map<String, String> rawParams, String firstName) {
         Map<String, String> p = rawParams != null ? rawParams : Map.of();
-        String name = esc(firstName != null && !firstName.isBlank() ? firstName : "there");
+        // Rental tenants have no user account, so Rental Service sends their name as a param.
+        String name = esc(firstName != null && !firstName.isBlank() ? firstName : p.getOrDefault("tenantName", "there"));
         String order = esc(p.getOrDefault("orderNumber", ""));
+        String unit = esc(p.getOrDefault("unitLabel", ""));
+        String invoice = esc(p.getOrDefault("invoiceNumber", ""));
 
         return switch (templateKey) {
             case "ORDER_CONFIRMED" -> message(
@@ -68,6 +71,53 @@ public class TemplateRenderer {
                     "We tried to deliver order <strong>" + order + "</strong> but couldn't ("
                             + esc(p.getOrDefault("reason", "")) + "). We'll try again shortly.",
                     "Devansh Electricals: delivery attempt for order " + order + " failed, we will retry.");
+            // ── Rental Service (tenants of galas/shops) ──────────────────────────
+            case "RENT_INVOICE_ISSUED" -> message(
+                    "Rent invoice " + invoice + " for " + unit,
+                    "Dear " + name + ",",
+                    esc(p.getOrDefault("description", "Rent")) + " for <strong>" + unit + "</strong>: <strong>₹"
+                            + esc(p.getOrDefault("amount", "")) + "</strong>, due on <strong>" + esc(p.getOrDefault("dueDate", ""))
+                            + "</strong> (invoice " + invoice + "). Balance to pay: ₹" + esc(p.getOrDefault("balance", "")) + ".",
+                    "Rent invoice " + p.getOrDefault("invoiceNumber", "") + ": Rs." + p.getOrDefault("balance", "")
+                            + " due " + p.getOrDefault("dueDate", "") + " for " + p.getOrDefault("unitLabel", "") + ".");
+            case "RENT_DUE_REMINDER" -> message(
+                    "Rent due on " + esc(p.getOrDefault("dueDate", "")),
+                    "Dear " + name + ",",
+                    "A gentle reminder that <strong>₹" + esc(p.getOrDefault("balance", "")) + "</strong> for <strong>" + unit
+                            + "</strong> (invoice " + invoice + ") is due on <strong>" + esc(p.getOrDefault("dueDate", "")) + "</strong>.",
+                    "Reminder: rent Rs." + p.getOrDefault("balance", "") + " for " + p.getOrDefault("unitLabel", "")
+                            + " is due on " + p.getOrDefault("dueDate", "") + ".");
+            case "RENT_OVERDUE" -> message(
+                    "Rent overdue: ₹" + esc(p.getOrDefault("balance", "")) + " for " + unit,
+                    "Dear " + name + ",",
+                    "Our records show <strong>₹" + esc(p.getOrDefault("balance", "")) + "</strong> for <strong>" + unit
+                            + "</strong> (invoice " + invoice + ", due " + esc(p.getOrDefault("dueDate", "")) + ") is "
+                            + esc(p.getOrDefault("daysOverdue", "")) + " day(s) overdue. Please pay at the earliest. "
+                            + "If you have already paid, kindly ignore this message.",
+                    "Rent of Rs." + p.getOrDefault("balance", "") + " for " + p.getOrDefault("unitLabel", "") + " is overdue since "
+                            + p.getOrDefault("dueDate", "") + ". Please pay at the earliest.");
+            case "RENT_PAYMENT_RECEIVED" -> message(
+                    "Rent received – receipt " + esc(p.getOrDefault("receiptNumber", "")),
+                    "Dear " + name + ",",
+                    "We received <strong>₹" + esc(p.getOrDefault("amount", "")) + "</strong> (" + esc(p.getOrDefault("mode", ""))
+                            + ") on " + esc(p.getOrDefault("receivedOn", "")) + " for <strong>" + unit + "</strong>. Receipt number: <strong>"
+                            + esc(p.getOrDefault("receiptNumber", "")) + "</strong>. Balance still due: ₹" + esc(p.getOrDefault("balance", "")) + ". Thank you!",
+                    "Received Rs." + p.getOrDefault("amount", "") + " for " + p.getOrDefault("unitLabel", "") + ", receipt "
+                            + p.getOrDefault("receiptNumber", "") + ". Balance Rs." + p.getOrDefault("balance", "") + ".");
+            case "RENT_LEASE_EXPIRING" -> message(
+                    "Your agreement for " + unit + " ends on " + esc(p.getOrDefault("endDate", "")),
+                    "Dear " + name + ",",
+                    "Your rent agreement for <strong>" + unit + "</strong> ends on <strong>" + esc(p.getOrDefault("endDate", ""))
+                            + "</strong> (" + esc(p.getOrDefault("daysLeft", "")) + " days from now). Please get in touch to discuss renewal.",
+                    "Your rent agreement for " + p.getOrDefault("unitLabel", "") + " ends on " + p.getOrDefault("endDate", "")
+                            + ". Please contact us about renewal.");
+            case "RENT_DEPOSIT_REFUNDED" -> message(
+                    "Security deposit refunded for " + unit,
+                    "Dear " + name + ",",
+                    "A security deposit refund of <strong>₹" + esc(p.getOrDefault("amount", "")) + "</strong> for <strong>" + unit
+                            + "</strong> was made on " + esc(p.getOrDefault("refundedOn", "")) + ".",
+                    "Security deposit refund of Rs." + p.getOrDefault("amount", "") + " for " + p.getOrDefault("unitLabel", "")
+                            + " made on " + p.getOrDefault("refundedOn", "") + ".");
             default -> message(
                     "Update from Devansh Electricals",
                     "Hello " + name + ",",

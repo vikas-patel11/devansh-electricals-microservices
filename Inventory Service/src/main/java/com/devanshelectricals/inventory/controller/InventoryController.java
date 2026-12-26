@@ -45,15 +45,19 @@ public class InventoryController {
     }
 
     @GetMapping(value = "/admin/items", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "List all tracked variants (paged, searchable)",
-            description = "filter: ALL, IN_STOCK, LOW, OUT, INACTIVE. search: part of a SKU, or an exact variant id.",
+    @Operation(summary = "List all tracked variants (paged, filterable)",
+            description = "Filter independently by stock status, category, company/brand, product and variant. Search matches SKU, product, brand, category, specification or an exact variant id.",
             security = @SecurityRequirement(name = "Bearer"))
     public ApiResponse<PagedResponse<InventoryResponse>> list(
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String product,
+            @RequestParam(required = false) Long variantId,
             @RequestParam(defaultValue = "ALL") String filter,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return ApiResponse.success("Inventory fetched", service.search(search, filter, page, size));
+        return ApiResponse.success("Inventory fetched", service.search(search, category, brand, product, variantId, filter, page, size));
     }
 
     @GetMapping(value = "/admin/summary", produces = MediaType.APPLICATION_JSON_VALUE)

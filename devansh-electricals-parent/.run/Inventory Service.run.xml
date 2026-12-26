@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Inventory Service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" folderName="Devansh Services">
-    <module name="devansh-inventory-service" />
-    <option name="SPRING_BOOT_MAIN_CLASS" value="com.devanshelectricals.inventory.InventoryServiceApplication" />
-    <method v="2" />
-  </configuration>
-</component>

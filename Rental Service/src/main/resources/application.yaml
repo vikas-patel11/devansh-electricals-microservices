@@ -1,0 +1,78 @@
+server:
+  port: ${SERVER_PORT:8089}
+
+spring:
+  application:
+    name: RENTAL-SERVICE
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devansh_rental}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+        # Reminders run from a scheduled job: never let a down broker stall it for a minute per send.
+        max.block.ms: 5000
+
+rental:
+  # Business calendar: due dates, "today" and the scheduled jobs all use this zone.
+  zone: ${RENTAL_ZONE:Asia/Kolkata}
+  jobs:
+    # Applies due rent changes/escalations, raises this month's rent invoices, marks overdue + late fees.
+    billing-cron: ${RENTAL_BILLING_CRON:0 30 0 * * *}
+    # Sends due-soon, overdue and lease-expiry reminders to tenants.
+    reminder-cron: ${RENTAL_REMINDER_CRON:0 0 9 * * *}
+  reminders:
+    days-before-due: ${RENTAL_REMIND_DAYS_BEFORE_DUE:3}
+    overdue-repeat-days: ${RENTAL_OVERDUE_REPEAT_DAYS:7}
+    lease-expiry-days: ${RENTAL_LEASE_EXPIRY_DAYS:30,7}
+  notifications:
+    enabled: ${RENTAL_NOTIFICATIONS_ENABLED:true}
+    # Email the tenant each new rent invoice (reminders are sent regardless).
+    invoice-issued: ${RENTAL_NOTIFY_INVOICE_ISSUED:true}
+    # Also send SMS. Needs an SMS provider in Notification Service.
+    sms-enabled: ${RENTAL_SMS_ENABLED:false}
+
+jwt:
+  secret: ${JWT_SECRET:devansh-electricals-secret-key-for-jwt-signing-must-be-long}
+
+devansh:
+  security:
+    jwt-filter:
+      enabled: true
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.devanshelectricals.rental: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n"

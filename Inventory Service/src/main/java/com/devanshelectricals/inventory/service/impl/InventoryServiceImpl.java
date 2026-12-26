@@ -209,16 +209,27 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResponse<InventoryResponse> search(String search, String filter, int page, int size) {
+    public PagedResponse<InventoryResponse> search(String search, String category, String brand, String product,
+                                                    Long variantId, String filter, int page, int size) {
         String f = filter == null ? "ALL" : filter.trim().toUpperCase(Locale.ROOT);
         if (!FILTERS.contains(f)) {
             throw new BadRequestException("Unknown filter '" + filter + "'. Use one of " + FILTERS);
         }
         String raw = search == null ? "" : search.trim();
         String pattern = raw.isEmpty() ? "%" : "%" + escapeLike(raw.toLowerCase(Locale.ROOT)) + "%";
-        Page<InventoryItem> result = items.search(pattern, raw, f,
+        Page<InventoryItem> result = items.search(pattern, raw, exactPattern(category), exactPattern(brand), exactPattern(product), variantId, f,
                 PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "availableQuantity").and(Sort.by("sku"))));
         return toPaged(result.map(this::toResponse));
+    }
+
+    private static String exactPattern(String value) {
+        String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        return normalized.isEmpty() ? "%" : escapeLike(normalized);
+    }
+
+    private static String containsPattern(String value) {
+        String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        return normalized.isEmpty() ? "%" : "%" + escapeLike(normalized) + "%";
     }
 
     @Override

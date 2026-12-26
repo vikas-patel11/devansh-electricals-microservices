@@ -32,7 +32,7 @@ const STYLE = `
 function shopBlock(s: ShopSettings): string {
   const name = s.legalName || SITE.name;
   const addr = [s.addressLine1, s.addressLine2, [s.city, s.pincode].filter(Boolean).join(" - "), s.state].filter(Boolean).map(esc).join(", ");
-  return `<h1>${esc(name)}</h1>${s.tradeName ? `<div class="muted">${esc(s.tradeName)}</div>` : ""}
+  return `<img src="${esc(`${window.location.origin}${SITE.logo}`)}" alt="" style="float:left;width:48px;height:44px;object-fit:contain;margin:0 8px 4px 0"><h1>${esc(name)}</h1>${s.tradeName ? `<div class="muted">${esc(s.tradeName)}</div>` : ""}
     ${addr ? `<div>${addr}</div>` : ""}
     ${s.phone || s.email ? `<div>${[s.phone, s.email].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
     ${s.gstin ? `<div><b>GSTIN:</b> ${esc(s.gstin)} &nbsp; <b>State:</b> ${esc(stateName(s.stateCode))} (${esc(s.stateCode)})</div>` : ""}`;

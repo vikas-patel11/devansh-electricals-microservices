@@ -17,8 +17,9 @@ public interface InventoryService {
 
     List<InventoryResponse> listLowStock();
 
-    /** Admin stock list. {@code filter}: ALL, IN_STOCK, LOW, OUT, INACTIVE. {@code search} matches SKU or an exact variant id. */
-    PagedResponse<InventoryResponse> search(String search, String filter, int page, int size);
+    /** Admin stock list with catalog and stock-status filters. */
+    PagedResponse<InventoryResponse> search(String search, String category, String brand, String product,
+                                            Long variantId, String filter, int page, int size);
 
     InventorySummaryResponse summary();
 
