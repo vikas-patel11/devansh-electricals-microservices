@@ -21,10 +21,9 @@ const UTR_PATTERN = /^[A-Za-z0-9]{6,35}$/;
  * The order is only placed after the customer confirms they've paid and
  * enters the UPI transaction ID, which is saved on the order for the shop to
  * match against its UPI/bank statement. (A UPI QR can't confirm payment by
- * itself; automatic confirmation comes with the payment gateway later.)
+ * itself; the shop confirms the money arrived before the order is confirmed.)
  *
- * If the shop hasn't set a UPI ID yet, it falls back to placing the order
- * directly, as before.
+ * If the shop hasn't set a UPI ID yet, it offers cash on delivery instead.
  */
 export function UpiPayDialog({
   open,
@@ -92,10 +91,10 @@ export function UpiPayDialog({
               </p>
             )}
             <p className="rounded-lg bg-surface p-3 text-sm text-subtle">
-              Online UPI payment isn&apos;t set up yet. Place your order and we&apos;ll collect payment as shown on the order page.
+              Online UPI payment isn&apos;t set up yet. You can place this order as cash on delivery.
             </p>
             <Button variant="cta" size="xl" className="w-full" disabled={pending} onClick={() => onConfirm(undefined)}>
-              {pending && <Loader2 className="animate-spin" aria-hidden />} Place order
+              {pending && <Loader2 className="animate-spin" aria-hidden />} Place order (cash on delivery)
             </Button>
           </div>
         ) : (

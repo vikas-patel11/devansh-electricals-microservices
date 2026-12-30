@@ -1,6 +1,7 @@
 package com.devanshelectricals.payment.service.impl;
 
 import com.devanshelectricals.common.constants.AppConstants;
+import com.devanshelectricals.common.enums.PaymentMethod;
 import com.devanshelectricals.common.enums.PaymentStatus;
 import com.devanshelectricals.common.exception.BadRequestException;
 import com.devanshelectricals.common.exception.ConflictException;
@@ -12,6 +13,7 @@ import com.devanshelectricals.payment.entity.Payment;
 import com.devanshelectricals.payment.entity.PaymentHistory;
 import com.devanshelectricals.payment.entity.ProcessedWebhook;
 import com.devanshelectricals.payment.entity.Refund;
+import com.devanshelectricals.payment.enums.PaymentProvider;
 import com.devanshelectricals.payment.event.PaymentEventPublisher;
 import com.devanshelectricals.payment.provider.*;
 import com.devanshelectricals.payment.repository.PaymentHistoryRepository;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
@@ -51,7 +54,8 @@ public class PaymentServiceImpl implements PaymentService {
     // ───────────────────────────────────────────────────────────── initiation
 
     @Override
-    public void startPayment(Long orderId, String orderNumber, Long userId, BigDecimal amount, String correlationId) {
+    public void startPayment(Long orderId, String orderNumber, Long userId, BigDecimal amount, PaymentMethod method,
+                             String correlationId) {
         Optional<Payment> existing = payments.findByOrderId(orderId);
         if (existing.isPresent()) {
             // One payment per order. A re-request (e.g. Order Service's outbox
@@ -60,18 +64,25 @@ public class PaymentServiceImpl implements PaymentService {
             return;
         }
 
+        // Cash never goes through a gateway, whichever one is configured.
+        boolean cash = method == PaymentMethod.COD;
         Payment payment = payments.save(Payment.builder()
                 .orderId(orderId)
                 .orderNumber(orderNumber)
                 .userId(userId)
                 .amount(amount)
                 .status(PaymentStatus.INITIATED)
-                .provider(provider.getProviderType())
+                .provider(cash ? PaymentProvider.MANUAL : provider.getProviderType())
+                .paymentMethod(method)
                 .correlationId(correlationId)
                 .attempts(1)
                 .build());
         record(payment, PaymentStatus.INITIATED, "PAYMENT_REQUESTED", "Payment requested by Order Service");
 
+        if (cash) {
+            applyOutcome(payment, PaymentOutcome.PENDING, null, "INITIATION");
+            return;
+        }
         PaymentInitiationResult result = provider.initiatePayment(payment);
         if (result.providerPaymentId() != null) payment.setProviderPaymentId(result.providerPaymentId());
         if (result.providerOrderId() != null) payment.setProviderOrderId(result.providerOrderId());
@@ -120,13 +131,72 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public PaymentResponse reconcile(Long paymentId) {
         Payment payment = payment(paymentId);
-        if (TERMINAL.contains(payment.getStatus())) {
+        if (TERMINAL.contains(payment.getStatus()) || payment.getProvider() == PaymentProvider.MANUAL) {
             return toResponse(payment); // nothing to reconcile
         }
         PaymentInitiationResult result = provider.checkStatus(payment);
         payment.setAttempts(payment.getAttempts() + 1);
         applyOutcome(payment, result.outcome(), result.failureReason(), "RECONCILIATION");
         return toResponse(payment);
+    }
+
+    // ──────────────────────────────────────────────────────── manual payments
+
+    @Override
+    public PaymentResponse confirmReceived(Long paymentId) {
+        Payment payment = pendingManual(paymentId);
+        applyOutcome(payment, PaymentOutcome.SUCCESS, null, "MANUAL");
+        return toResponse(payment);
+    }
+
+    @Override
+    public PaymentResponse rejectUnreceived(Long paymentId) {
+        Payment payment = pendingManual(paymentId);
+        if (payment.getCodAcceptedAt() != null) {
+            throw new ConflictException("This cash-on-delivery order is already accepted — cancel the order instead");
+        }
+        applyOutcome(payment, PaymentOutcome.FAILED, "Payment was not received", "MANUAL");
+        return toResponse(payment);
+    }
+
+    @Override
+    public PaymentResponse acceptCashOnDelivery(Long paymentId) {
+        Payment payment = pendingManual(paymentId);
+        if (payment.getPaymentMethod() != PaymentMethod.COD || payment.getCodAcceptedAt() != null) {
+            throw new ConflictException("Only a new cash-on-delivery order can be accepted");
+        }
+        payment.setCodAcceptedAt(LocalDateTime.now());
+        record(payment, PaymentStatus.PENDING, "MANUAL", "Cash-on-delivery order accepted");
+        // Order Service confirms the order on this event; the payment itself stays PENDING until the cash arrives.
+        publisher.publishAfterCommit(AppConstants.TOPIC_PAYMENT_SUCCEEDED, payment.getOrderId(),
+                PaymentSucceededEvent.of(payment.getOrderId(), payment.getId(), payment.getAmount(),
+                        null, payment.getCorrelationId()));
+        return toResponse(payment);
+    }
+
+    @Override
+    public PaymentResponse markRefunded(Long paymentId) {
+        Payment payment = payment(paymentId);
+        if (payment.getStatus() != PaymentStatus.REFUND_PENDING || payment.getProvider() == PaymentProvider.RAZORPAY) {
+            throw new ConflictException("There is no manual refund waiting on this payment");
+        }
+        BigDecimal amount = BigDecimal.ZERO;
+        for (Refund refund : refunds.findByPaymentId(paymentId)) {
+            if (!"PENDING".equals(refund.getStatus())) continue;
+            refund.setStatus("SUCCESS");
+            refund.setCompletedAt(LocalDateTime.now());
+            amount = amount.add(refund.getAmount());
+        }
+        completeRefund(payment, amount, "Refund sent by the shop", payment.getCorrelationId());
+        return toResponse(payment);
+    }
+
+    private Payment pendingManual(Long paymentId) {
+        Payment payment = payment(paymentId);
+        if (payment.getProvider() != PaymentProvider.MANUAL || payment.getStatus() != PaymentStatus.PENDING) {
+            throw new ConflictException("Only a pending manual payment can be updated (current status: " + payment.getStatus() + ")");
+        }
+        return payment;
     }
 
     // ───────────────────────────────────────────────────────────────── refund
@@ -145,11 +215,18 @@ public class PaymentServiceImpl implements PaymentService {
             log.info("Refund requested for orderId={} but no payment exists — nothing to refund", orderId);
             return;
         }
-        if (payment.get().getStatus() != PaymentStatus.SUCCESS) {
-            log.info("Refund requested for orderId={} but payment is {} — nothing captured to refund", orderId, payment.get().getStatus());
+        Payment found = payment.get();
+        if (found.getPaymentMethod() == PaymentMethod.COD && found.getStatus() == PaymentStatus.PENDING) {
+            found.setStatus(PaymentStatus.FAILED);
+            found.setFailureReason("Order cancelled before cash was collected");
+            record(found, PaymentStatus.FAILED, "MANUAL", found.getFailureReason());
             return;
         }
-        doRefund(payment.get(), amount, reason, correlationId);
+        if (found.getStatus() != PaymentStatus.SUCCESS) {
+            log.info("Refund requested for orderId={} but payment is {} — nothing captured to refund", orderId, found.getStatus());
+            return;
+        }
+        doRefund(found, amount, reason, correlationId);
     }
 
     private void doRefund(Payment payment, BigDecimal requested, String reason, String correlationId) {
@@ -164,7 +241,9 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setStatus(PaymentStatus.REFUND_PENDING);
         record(payment, PaymentStatus.REFUND_PENDING, "REFUND", "Refund of " + amount + " requested: " + reason);
 
-        RefundResult result = provider.refund(payment, amount);
+        RefundResult result = payment.getProvider() == PaymentProvider.MANUAL
+                ? new RefundResult(PaymentOutcome.PENDING, null, null)
+                : provider.refund(payment, amount);
         Refund refund = refunds.save(Refund.builder()
                 .paymentId(payment.getId())
                 .orderId(payment.getOrderId())
@@ -180,13 +259,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .build());
 
         switch (result.outcome()) {
-            case SUCCESS -> {
-                payment.setStatus(PaymentStatus.REFUNDED);
-                record(payment, PaymentStatus.REFUNDED, "REFUND", "Refund " + refund.getProviderRefundId() + " completed");
-                publisher.publishAfterCommit(AppConstants.TOPIC_REFUND_COMPLETED, payment.getOrderId(),
-                        RefundCompletedEvent.of(payment.getOrderId(), payment.getId(), amount, true, correlationId));
-                notifyCustomer(payment, "REFUND_COMPLETED", Map.of("orderNumber", payment.getOrderNumber(), "amount", amount.toString()));
-            }
+            case SUCCESS -> completeRefund(payment, amount, "Refund " + refund.getProviderRefundId() + " completed", correlationId);
             case FAILED -> {
                 // The money was never returned — the payment is still captured.
                 payment.setStatus(PaymentStatus.SUCCESS);
@@ -196,6 +269,14 @@ public class PaymentServiceImpl implements PaymentService {
             }
             default -> log.info("Refund for paymentId={} is still processing at the provider — stays REFUND_PENDING", payment.getId());
         }
+    }
+
+    private void completeRefund(Payment payment, BigDecimal amount, String detail, String correlationId) {
+        payment.setStatus(PaymentStatus.REFUNDED);
+        record(payment, PaymentStatus.REFUNDED, "REFUND", detail);
+        publisher.publishAfterCommit(AppConstants.TOPIC_REFUND_COMPLETED, payment.getOrderId(),
+                RefundCompletedEvent.of(payment.getOrderId(), payment.getId(), amount, true, correlationId));
+        notifyCustomer(payment, "REFUND_COMPLETED", Map.of("orderNumber", payment.getOrderNumber(), "amount", amount.toString()));
     }
 
     // ────────────────────────────────────────────────────────────── queries
@@ -305,6 +386,8 @@ public class PaymentServiceImpl implements PaymentService {
                 .amount(p.getAmount())
                 .status(p.getStatus().name())
                 .provider(p.getProvider().name())
+                .paymentMethod(p.getPaymentMethod() == null ? null : p.getPaymentMethod().name())
+                .codAccepted(p.getCodAcceptedAt() != null)
                 .providerPaymentId(p.getProviderPaymentId())
                 .providerOrderId(p.getProviderOrderId())
                 .attempts(p.getAttempts())

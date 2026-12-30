@@ -20,6 +20,11 @@
     <description>Property rental management: units, tenants, leases, rent billing, collections and deposits</description>
 
     <dependencies>
+        <!-- /actuator/health for container health checks -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

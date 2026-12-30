@@ -689,6 +689,8 @@ export interface Order {
   shippingAddress: OrderAddress | null;
   billingAddress: OrderAddress | null;
   cancelReason: string | null;
+  /** Null on orders placed before checkout offered a choice. */
+  paymentMethod?: PaymentMethod | null;
   /** UPI transaction ID the customer entered after paying by QR. */
   paymentReference?: string | null;
   failureReason: string | null;
@@ -709,13 +711,17 @@ export interface OrderSummary {
 // ───────────────────────────────────────────────────────── Payment Service
 export type PaymentStatus = "INITIATED" | "PENDING" | "SUCCESS" | "FAILED" | "UNKNOWN" | "REFUND_PENDING" | "REFUNDED";
 
+export type PaymentMethod = "UPI" | "COD";
+
 export interface Payment {
   id: number;
   orderId: number;
   orderNumber: string;
   amount: number;
   status: PaymentStatus;
-  provider: "MOCK" | "RAZORPAY";
+  provider: "MOCK" | "RAZORPAY" | "MANUAL";
+  paymentMethod: PaymentMethod | null;
+  codAccepted: boolean;
   providerPaymentId: string | null;
   providerOrderId: string | null;
   attempts: number;

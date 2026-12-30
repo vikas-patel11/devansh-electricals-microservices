@@ -19,6 +19,9 @@ public class CheckoutRequest {
     @jakarta.validation.constraints.Pattern(regexp = "^$|^[A-Za-z0-9]{6,35}$", message = "Enter the UPI transaction ID shown in your payment app")
     private String paymentReference;
 
+    /** When omitted: UPI if a transaction reference is sent, otherwise cash on delivery. */
+    private com.devanshelectricals.common.enums.PaymentMethod paymentMethod;
+
     /**
      * The total the customer was shown (and paid by QR). If the server's total
      * differs, checkout is refused so the customer never pays the wrong amount.

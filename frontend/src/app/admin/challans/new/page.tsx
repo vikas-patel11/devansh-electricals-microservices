@@ -5,7 +5,7 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { AdminPageHeader, RequireRole } from "@/components/admin/admin-shell";
 import { PartyPicker } from "@/components/admin/shop/party-picker";
 import { itemTitle, VariantPicker } from "@/components/admin/shop/variant-picker";
 import { Field, NativeSelect } from "@/components/common/form-controls";
@@ -49,7 +49,16 @@ function Toggle({ checked, onChange, title, help }: { checked: boolean; onChange
   );
 }
 
+// Rendered only once RequireRole has the session, so "today" is never read while prerendering.
 export default function NewChallanPage() {
+  return (
+    <RequireRole roles={["ADMIN", "SELLER"]}>
+      <NewChallan />
+    </RequireRole>
+  );
+}
+
+function NewChallan() {
   const router = useRouter();
   const qc = useQueryClient();
   const [direction, setDirection] = useState<ChallanDirection>("OUTWARD");

@@ -1,0 +1,5 @@
+# These files are read inside Linux containers.
+*.sh text eol=lf
+Caddyfile text eol=lf
+*.Dockerfile text eol=lf
+.env.example text eol=lf

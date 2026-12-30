@@ -20,7 +20,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { catalogApi, orderApi } from "@/lib/api/endpoints";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import type { Address } from "@/types/api";
+import type { Address, PaymentMethod } from "@/types/api";
 
 function AddressCard({ address, selected, onSelect }: { address: Address; selected: boolean; onSelect: () => void }) {
   return (
@@ -76,6 +76,7 @@ export function CheckoutView() {
   const [billingId, setBillingId] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>("UPI");
   const stock = useCartStock(cart.data?.items ?? []);
   // One key per checkout visit: a double-click or a retried request returns the
   // same order from Order Service instead of creating a second one. Created on
@@ -111,6 +112,7 @@ export function CheckoutView() {
         {
           shippingAddressId: shippingId as number,
           billingAddressId: billingSame ? undefined : (billingId ?? undefined),
+          paymentMethod: paymentReference ? "UPI" : "COD",
           paymentReference,
           expectedTotal: paymentReference ? payable : undefined,
         },
@@ -207,13 +209,32 @@ export function CheckoutView() {
         </Step>
 
         <Step n={3} title="Payment" icon={CreditCard}>
-          <div className="flex gap-3 rounded-lg bg-surface p-4 text-sm">
-            <Lock className="mt-0.5 size-4 shrink-0 text-navy" aria-hidden />
-            <p className="text-subtle">
-              Pay the exact order amount by UPI: when you click Pay, a QR code for your total appears. Scan it with any UPI app, then enter
-              the transaction ID to place your order. You&apos;ll see each step on the order page.
-            </p>
-          </div>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="sr-only">Payment method</legend>
+            {(
+              [
+                ["UPI", "UPI", "Scan a QR code, pay, then enter the transaction ID."],
+                ["COD", "Cash on delivery", "Pay in cash when your order arrives."],
+              ] as const
+            ).map(([value, title, hint]) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-lg border p-4 text-sm",
+                  method === value ? "border-navy bg-navy/[0.04] ring-1 ring-navy" : "border-line hover:border-navy/40",
+                )}
+              >
+                <input type="radio" name="payment-method" className="mt-0.5 accent-[#102f59]" checked={method === value} onChange={() => setMethod(value)} />
+                <span>
+                  <span className="block font-semibold text-ink">{title}</span>
+                  <span className="text-subtle">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="mt-3 flex gap-2 text-xs text-subtle">
+            <Lock className="size-3.5 shrink-0" aria-hidden /> The shop checks each payment or cash-on-delivery request before confirming the order.
+          </p>
         </Step>
       </div>
 
@@ -258,9 +279,15 @@ export function CheckoutView() {
             <Link href="/cart" className="mt-2 inline-block font-semibold underline">Update your cart</Link>
           </div>
         )}
-        <Button variant="cta" size="xl" className="mt-5 w-full" disabled={!canPlace || !gstReady || !stock.ready || stock.problems.length > 0} onClick={() => setPayOpen(true)}>
+        <Button
+          variant="cta"
+          size="xl"
+          className="mt-5 w-full"
+          disabled={!canPlace || !gstReady || !stock.ready || stock.problems.length > 0}
+          onClick={() => (method === "COD" ? placeOrder.mutate(undefined) : setPayOpen(true))}
+        >
           {placeOrder.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Lock aria-hidden />}
-          {placeOrder.isPending ? "Placing order…" : gstReady ? `Pay ${formatPrice(payable)}` : "Pay"}
+          {placeOrder.isPending ? "Placing order…" : method === "COD" ? "Place order" : gstReady ? `Pay ${formatPrice(payable)}` : "Pay"}
         </Button>
         {shippingId === null && <p className="mt-2 text-center text-xs text-error">Add a delivery address to continue.</p>}
       </aside>

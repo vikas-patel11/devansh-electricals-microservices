@@ -76,6 +76,34 @@ public class PaymentController {
         return ApiResponse.success("Refund processed", paymentService.refund(paymentId, body.getAmount(), body.getReason(), null));
     }
 
+    @PostMapping(value = "/admin/{paymentId}/confirm", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Confirm that a manual payment was received", security = @SecurityRequirement(name = "Bearer"))
+    public ApiResponse<PaymentResponse> confirm(@PathVariable Long paymentId) {
+        log.info("Admin confirm payment: paymentId={}", paymentId);
+        return ApiResponse.success("Payment confirmed", paymentService.confirmReceived(paymentId));
+    }
+
+    @PostMapping(value = "/admin/{paymentId}/reject", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Reject a manual payment that never arrived", security = @SecurityRequirement(name = "Bearer"))
+    public ApiResponse<PaymentResponse> reject(@PathVariable Long paymentId) {
+        log.info("Admin reject payment: paymentId={}", paymentId);
+        return ApiResponse.success("Payment rejected", paymentService.rejectUnreceived(paymentId));
+    }
+
+    @PostMapping(value = "/admin/{paymentId}/accept-cod", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Accept a cash-on-delivery order for shipping", security = @SecurityRequirement(name = "Bearer"))
+    public ApiResponse<PaymentResponse> acceptCod(@PathVariable Long paymentId) {
+        log.info("Admin accept COD: paymentId={}", paymentId);
+        return ApiResponse.success("Order accepted", paymentService.acceptCashOnDelivery(paymentId));
+    }
+
+    @PostMapping(value = "/admin/{paymentId}/mark-refunded", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Record that a pending manual refund was sent", security = @SecurityRequirement(name = "Bearer"))
+    public ApiResponse<PaymentResponse> markRefunded(@PathVariable Long paymentId) {
+        log.info("Admin mark refunded: paymentId={}", paymentId);
+        return ApiResponse.success("Refund recorded", paymentService.markRefunded(paymentId));
+    }
+
     private Long userId(HttpServletRequest request) {
         Object userId = request.getAttribute("userId");
         if (userId == null) {

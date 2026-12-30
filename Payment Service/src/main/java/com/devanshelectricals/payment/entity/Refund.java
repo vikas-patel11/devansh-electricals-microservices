@@ -37,6 +37,9 @@ public class Refund {
 
     private String providerRefundId;
 
+    /** When a manual refund was actually sent; null means it completed (or not) at {@code createdAt}. */
+    private LocalDateTime completedAt;
+
     @Column(length = 255)
     private String reason;
 

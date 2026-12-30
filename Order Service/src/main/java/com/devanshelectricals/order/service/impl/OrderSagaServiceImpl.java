@@ -64,7 +64,8 @@ public class OrderSagaServiceImpl implements OrderSagaService {
         order.setStatus(OrderStatus.PAYMENT_PENDING);
 
         outbox.enqueue(order.getId(), "PAYMENT_REQUESTED", AppConstants.TOPIC_PAYMENT_REQUESTED,
-                PaymentRequestedEvent.of(order.getId(), order.getOrderNumber(), order.getUserId(), order.getTotalAmount(), correlationId),
+                PaymentRequestedEvent.of(order.getId(), order.getOrderNumber(), order.getUserId(), order.getTotalAmount(),
+                        order.getPaymentMethod() == null ? null : order.getPaymentMethod().name(), correlationId),
                 correlationId);
 
         log.info("Order {} moved to PAYMENT_PENDING, payment requested", orderId);

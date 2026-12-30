@@ -158,7 +158,7 @@ export function AdminPayments() {
 
   return (
     <RequireRole roles={["ADMIN"]}>
-      <AdminPageHeader title="Payments" description="Check a payment's status, reconcile uncertain payments with the provider, and issue refunds." crumbs={[{ href: "/admin/payments", label: "Payments" }]} />
+      <AdminPageHeader title="Payments" description="Confirm UPI and cash payments, check gateway payments, and record refunds." crumbs={[{ href: "/admin/payments", label: "Payments" }]} />
       <form
         className="mb-6 flex max-w-md gap-2"
         onSubmit={(e) => {

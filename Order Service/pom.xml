@@ -20,6 +20,11 @@
     <description>Order Processing and Management Microservice</description>
 
     <dependencies>
+        <!-- /actuator/health for container health checks -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
 
         <!-- REST APIs -->
         <dependency>

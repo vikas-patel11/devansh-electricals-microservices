@@ -33,7 +33,7 @@ export default function AdminDashboard() {
   const { isAdmin, user } = useSession();
 
   const orders = useQuery({ queryKey: ["admin", "orders", "count"], queryFn: () => adminApi.orders(undefined, 0, 6), enabled: isAdmin });
-  const awaitingPayment = useQuery({ queryKey: ["admin", "orders", "PAYMENT_PENDING", "count"], queryFn: () => adminApi.orders("PAYMENT_PENDING", 0, 1), enabled: isAdmin });
+  const awaitingPayment = useQuery({ queryKey: ["admin", "orders", "PAYMENT_PROCESSING", "count"], queryFn: () => adminApi.orders("PAYMENT_PROCESSING", 0, 1), enabled: isAdmin });
   const customers = useQuery({ queryKey: ["admin", "users", "count"], queryFn: () => adminApi.users(0, 1), enabled: isAdmin });
   const toDispatch = useQuery({ queryKey: ["admin", "shipments", "CREATED", "count"], queryFn: () => adminApi.shipments("CREATED", 0, 1), enabled: Boolean(user) });
   const lowStock = useQuery({ queryKey: ["admin", "low-stock"], queryFn: inventoryApi.lowStock, enabled: Boolean(user) });
@@ -44,7 +44,7 @@ export default function AdminDashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {isAdmin && <Stat label="Total orders" value={orders.data?.totalElements} icon={ShoppingBag} href="/admin/orders" loading={orders.isLoading} />}
-        {isAdmin && <Stat label="Awaiting payment" value={awaitingPayment.data?.totalElements} icon={CreditCard} href="/admin/orders?status=PAYMENT_PENDING" loading={awaitingPayment.isLoading} tone="orange" />}
+        {isAdmin && <Stat label="Payments to confirm" value={awaitingPayment.data?.totalElements} icon={CreditCard} href="/admin/orders?status=PAYMENT_PROCESSING" loading={awaitingPayment.isLoading} tone="orange" />}
         <Stat label="Ready to dispatch" value={toDispatch.data?.totalElements} icon={Truck} href="/admin/shipments?status=CREATED" loading={toDispatch.isLoading} tone="orange" />
         <Stat label="Low-stock variants" value={lowStock.data?.length} icon={Boxes} href="/admin/inventory" loading={lowStock.isLoading} tone="red" />
         {isAdmin && <Stat label="Registered users" value={customers.data?.totalElements} icon={Users} href="/admin/customers" loading={customers.isLoading} />}

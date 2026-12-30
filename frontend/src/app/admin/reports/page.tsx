@@ -11,7 +11,16 @@ import { shopApi } from "@/lib/api/endpoints";
 import { cn } from "@/lib/utils";
 import { currentYear, formatDay, presetRange, RANGE_PRESETS, todayIso, type RangePreset } from "@/lib/utils/business-date";
 
+// Rendered only once RequireRole has the session, so "today" is never read while prerendering.
 export default function SalesReportsPage() {
+  return (
+    <RequireRole roles={["ADMIN"]}>
+      <SalesReports />
+    </RequireRole>
+  );
+}
+
+function SalesReports() {
   const [preset, setPreset] = useState<RangePreset | "custom">("30d");
   const [range, setRange] = useState(presetRange("30d"));
   const [year, setYear] = useState(currentYear());
@@ -27,7 +36,7 @@ export default function SalesReportsPage() {
   };
 
   return (
-    <RequireRole roles={["ADMIN"]}>
+    <>
       <AdminPageHeader
         title="Sales reports"
         description="Online and shop sales together: daily, monthly, by product and model, with profit and what to restock."
@@ -93,6 +102,6 @@ export default function SalesReportsPage() {
           <StockInsightsSection />
         </div>
       </div>
-    </RequireRole>
+    </>
   );
 }

@@ -1,0 +1,314 @@
+# Run from this folder:  docker compose up -d --build
+# Settings come from .env (copy .env.example). Only Caddy publishes ports.
+name: devansh
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-java-env: &java-env
+  TZ: Asia/Kolkata
+  JAVA_TOOL_OPTIONS: -Xmx256m -XX:+UseSerialGC
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+  EUREKA_URL: http://discovery:8761/eureka/
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+
+x-mail-env: &mail-env
+  MAIL_USERNAME: ${MAIL_USERNAME:?set MAIL_USERNAME in .env, sign-up needs email}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:?set MAIL_PASSWORD in .env}
+  # A mail outage must not mark the whole service unhealthy.
+  MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 512m
+  logging: *logging
+  networks: [backend]
+
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  # 11 JVMs starting together on 2 cores are slow.
+  start_period: 10m
+
+x-after-infra: &after-infra
+  postgres: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+  discovery: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../deployment/frontend.Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN}
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
+    environment:
+      TZ: Asia/Kolkata
+      API_GATEWAY_URL: http://api-gateway:8080
+    healthcheck:
+      <<: *healthcheck
+      start_period: 1m
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [edge]
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    mem_limit: 768m
+    logging: *logging
+    environment:
+      TZ: Asia/Kolkata
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?}
+      PRODUCTS_DB_PASSWORD: ${PRODUCTS_DB_PASSWORD:?}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?}
+      SHIPPING_DB_PASSWORD: ${SHIPPING_DB_PASSWORD:?}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
+      RENTAL_DB_PASSWORD: ${RENTAL_DB_PASSWORD:?}
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql (not .../data).
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      <<: *healthcheck
+      start_period: 1m
+      # TCP, so the temporary socket-only server used during first-time setup doesn't count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes: [redis-data:/data]
+    healthcheck:
+      <<: *healthcheck
+      start_period: 30s
+      test: ["CMD", "redis-cli", "ping"]
+    networks: [backend]
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *logging
+    environment:
+      TZ: Asia/Kolkata
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "72"
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      <<: *healthcheck
+      start_period: 1m
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+    networks: [backend]
+
+  discovery:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: discovery-server } }
+    environment:
+      <<: *java-env
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+
+  api-gateway:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: api-gateway } }
+    environment:
+      <<: *java-env
+      CORS_ALLOWED_ORIGINS: https://${SITE_DOMAIN}
+    depends_on:
+      discovery: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+    networks: [edge, backend]
+
+  user-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: user-service } }
+    environment:
+      <<: [*java-env, *redis-env, *mail-env]
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_users
+      DB_USERNAME: devansh_users
+      DB_PASSWORD: ${USERS_DB_PASSWORD}
+      APP_BASE_URL: https://${SITE_DOMAIN}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
+    depends_on:
+      <<: *after-infra
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+
+  product-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: product-service } }
+    environment:
+      <<: [*java-env, *redis-env]
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_products
+      DB_USERNAME: devansh_products
+      DB_PASSWORD: ${PRODUCTS_DB_PASSWORD}
+    depends_on:
+      <<: *after-infra
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+
+  cart-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: cart-service } }
+    environment:
+      <<: [*java-env, *redis-env]
+      PRODUCT_SERVICE_URL: http://product-service:8082
+    depends_on:
+      redis: { condition: service_healthy }
+      discovery: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+
+  order-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: order-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_orders
+      DB_USERNAME: devansh_orders
+      DB_PASSWORD: ${ORDERS_DB_PASSWORD}
+      CART_SERVICE_URL: http://cart-service:8083
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      USER_SERVICE_URL: http://user-service:8081
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+
+  inventory-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: inventory-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_inventory
+      DB_USERNAME: devansh_inventory
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+
+  payment-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: payment-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_payments
+      DB_USERNAME: devansh_payments
+      DB_PASSWORD: ${PAYMENTS_DB_PASSWORD}
+      PAYMENT_PROVIDER: manual
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+
+  shipping-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: shipping-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_shipping
+      DB_USERNAME: devansh_shipping
+      DB_PASSWORD: ${SHIPPING_DB_PASSWORD}
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8087/actuator/health"]
+
+  notification-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: notification-service } }
+    environment:
+      <<: [*java-env, *mail-env]
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_notifications
+      DB_USERNAME: devansh_notifications
+      DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+      USER_SERVICE_URL: http://user-service:8081
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8088/actuator/health"]
+
+  rental-service:
+    <<: *java
+    build: { context: .., dockerfile: deployment/java.Dockerfile, args: { SERVICE: rental-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/devansh_rental
+      DB_USERNAME: devansh_rental
+      DB_PASSWORD: ${RENTAL_DB_PASSWORD}
+    depends_on: *after-infra
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8089/actuator/health"]
+
+networks:
+  edge:
+  # Not "internal": the services need outbound access for email.
+  backend:
+
+volumes:
+  postgres-data:
+  redis-data:
+  kafka-data:
+  caddy-data:
+  caddy-config:

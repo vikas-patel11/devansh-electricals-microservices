@@ -89,6 +89,11 @@ public class Order {
     @Column(length = 255)
     private String cancelReason;
 
+    /** Null on orders placed before checkout offered a choice. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private com.devanshelectricals.common.enums.PaymentMethod paymentMethod;
+
     /** UPI transaction reference the customer entered after paying by QR (to be matched by the shop). */
     @Column(length = 40)
     private String paymentReference;

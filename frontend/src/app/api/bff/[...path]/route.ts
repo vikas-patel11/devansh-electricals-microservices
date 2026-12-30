@@ -13,7 +13,8 @@ import type { AuthResponse } from "@/types/api";
  *   handlers (they manage the cookies) and /internal/** is never reachable.
  */
 const BLOCKED = [/^api\/auth\/(login|refresh|logout)$/, /^internal\//];
-const FORWARDED_HEADERS = ["content-type", "accept", "idempotency-key"];
+// x-forwarded-for keeps the per-visitor auth rate limit meaningful behind this proxy.
+const FORWARDED_HEADERS = ["content-type", "accept", "idempotency-key", "x-forwarded-for"];
 
 async function handle(request: NextRequest, ctx: RouteContext<"/api/bff/[...path]">) {
   const { path } = await ctx.params;

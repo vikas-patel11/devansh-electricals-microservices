@@ -25,7 +25,7 @@ public class TemplateRenderer {
             case "ORDER_CONFIRMED" -> message(
                     "Order " + order + " confirmed",
                     "Hello " + name + ",",
-                    "Your payment was received and order <strong>" + order + "</strong> is confirmed. "
+                    "Order <strong>" + order + "</strong> is confirmed. "
                             + "Order total: <strong>₹" + esc(p.getOrDefault("totalAmount", "")) + "</strong>. "
                             + "We'll let you know as soon as it ships.",
                     "Devansh Electricals: order " + order + " confirmed. Total Rs." + p.getOrDefault("totalAmount", "") + ".");
@@ -34,14 +34,14 @@ public class TemplateRenderer {
                     "Hello " + name + ",",
                     "We couldn't collect payment for order <strong>" + order + "</strong> ("
                             + esc(p.getOrDefault("reason", "payment declined")) + "). "
-                            + "No money was taken and the items have been released. You can place the order again any time.",
-                    "Devansh Electricals: payment for order " + order + " failed. No money was taken.");
+                            + "The items have been released. If any money left your account, please contact us. You can place the order again any time.",
+                    "Devansh Electricals: payment for order " + order + " could not be confirmed. If you were charged, please contact us.");
             case "ORDER_STOCK_REJECTED" -> message(
                     "Order " + order + " could not be placed",
                     "Hello " + name + ",",
                     "Sorry — one or more items in order <strong>" + order + "</strong> went out of stock before we could reserve them. "
-                            + "You have not been charged.",
-                    "Devansh Electricals: order " + order + " could not be placed (out of stock). You were not charged.");
+                            + "If you have already paid, please contact us for your money back.",
+                    "Devansh Electricals: order " + order + " could not be placed (out of stock). If you paid, please contact us.");
             case "ORDER_CANCELLED" -> message(
                     "Order " + order + " cancelled",
                     "Hello " + name + ",",

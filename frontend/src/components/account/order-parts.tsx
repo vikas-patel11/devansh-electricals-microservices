@@ -27,6 +27,7 @@ export function OrderProgress({ order }: { order: Order }) {
         {STEPS.map((step) => {
           const done = step.reached.includes(order.status) || (step.key === "placed" && failed);
           const shipped = step.key === "delivered" && order.dispatched && !done;
+          const label = step.key === "paid" && order.paymentMethod === "COD" ? "Order confirmed" : step.label;
           return (
             <li key={step.key} className="flex items-center gap-3 sm:flex-col sm:items-start">
               {done ? (
@@ -37,7 +38,7 @@ export function OrderProgress({ order }: { order: Order }) {
                 <Circle className="size-6 text-line" aria-hidden />
               )}
               <span className={cn("text-sm font-medium", done ? "text-ink" : "text-subtle")}>
-                {shipped ? "On its way" : step.label}
+                {shipped ? "On its way" : label}
                 <span className="sr-only">{done ? " (done)" : " (pending)"}</span>
               </span>
             </li>
@@ -142,7 +143,12 @@ export function AddressBlock({ title, address }: { title: string; address: Order
 
 export function PaymentSummary({ payment }: { payment: Payment | null | undefined }) {
   if (!payment) return <p className="text-sm text-subtle">Payment hasn&apos;t started yet — it begins once your items are reserved.</p>;
-  const meta = PAYMENT_STATUS[payment.status];
+  const cash = payment.paymentMethod === "COD";
+  const meta =
+    payment.status === "PENDING" && payment.provider === "MANUAL"
+      ? { label: cash ? "Pay on delivery" : "Being verified", tone: PAYMENT_STATUS.PENDING.tone }
+      : PAYMENT_STATUS[payment.status];
+  const method = cash ? "Cash on delivery" : { MOCK: "Test payment (development)", RAZORPAY: "Razorpay", MANUAL: "UPI" }[payment.provider];
   return (
     <div className="space-y-2 text-sm">
       <div className="flex items-center justify-between">
@@ -155,7 +161,7 @@ export function PaymentSummary({ payment }: { payment: Payment | null | undefine
       </div>
       <div className="flex justify-between">
         <span className="text-subtle">Method</span>
-        <span>{payment.provider === "MOCK" ? "Test payment (development)" : "Razorpay"}</span>
+        <span>{method}</span>
       </div>
       {payment.providerPaymentId && (
         <div className="flex justify-between gap-3">

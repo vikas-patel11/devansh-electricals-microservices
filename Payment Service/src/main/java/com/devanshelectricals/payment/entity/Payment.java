@@ -1,5 +1,6 @@
 package com.devanshelectricals.payment.entity;
 
+import com.devanshelectricals.common.enums.PaymentMethod;
 import com.devanshelectricals.common.enums.PaymentStatus;
 import com.devanshelectricals.payment.enums.PaymentProvider;
 import jakarta.persistence.*;
@@ -43,6 +44,14 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PaymentProvider provider;
+
+    /** Null on payments created before checkout offered a choice. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private PaymentMethod paymentMethod;
+
+    /** Set when the shop accepts a cash-on-delivery order; the payment stays PENDING until the cash arrives. */
+    private LocalDateTime codAcceptedAt;
 
     /** The gateway's own identifier for this payment attempt (Razorpay payment id, or a generated mock reference). */
     private String providerPaymentId;

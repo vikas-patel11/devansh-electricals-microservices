@@ -22,7 +22,7 @@ public class SecurityConfig {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/actuator/health/**").permitAll()
                         // Rental income, tenants' KYC and deposits are owner-only: SELLER is deliberately excluded.
                         .requestMatchers("/api/rentals/**").hasRole("ADMIN")
                         .anyRequest().denyAll())

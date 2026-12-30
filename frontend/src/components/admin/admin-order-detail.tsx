@@ -41,7 +41,7 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
     mutationFn: () => adminApi.cancelOrder(orderId, "Cancelled by store"),
     onSuccess: (o) => {
       qc.setQueryData(["admin-order", orderId], o);
-      toast.success("Cancellation requested — stock release and any refund follow automatically");
+      toast.success("Cancellation requested — stock release follows automatically; any money paid is listed for refund");
     },
     onError: (e) => applyServerErrors(e),
     onSettled: () => setConfirmCancel(false),
@@ -117,7 +117,7 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
         title={`Cancel order ${o.orderNumber}?`}
-        description="Reserved stock is released. If the customer has already paid, a refund is issued automatically. The customer is notified by email."
+        description="Reserved stock is released. If the customer has already paid, send the refund and then choose Mark refunded on the payment. The customer is notified by email."
         confirmLabel="Cancel order"
         destructive
         pending={cancel.isPending}

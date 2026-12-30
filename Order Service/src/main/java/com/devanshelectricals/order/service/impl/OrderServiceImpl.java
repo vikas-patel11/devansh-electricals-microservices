@@ -2,6 +2,7 @@ package com.devanshelectricals.order.service.impl;
 
 import com.devanshelectricals.common.constants.AppConstants;
 import com.devanshelectricals.common.enums.OrderStatus;
+import com.devanshelectricals.common.enums.PaymentMethod;
 import com.devanshelectricals.common.exception.BadRequestException;
 import com.devanshelectricals.common.exception.ConflictException;
 import com.devanshelectricals.common.exception.ResourceNotFoundException;
@@ -72,6 +73,14 @@ public class OrderServiceImpl implements OrderService {
                 log.info("Checkout idempotency hit: key={}, existing orderId={}", idempotencyKey, existing.get().getOrderId());
                 return toResponse(order(existing.get().getOrderId(), userId));
             }
+        }
+
+        String paymentReference = request.getPaymentReference() == null || request.getPaymentReference().isBlank()
+                ? null : request.getPaymentReference().trim();
+        PaymentMethod paymentMethod = request.getPaymentMethod() != null ? request.getPaymentMethod()
+                : paymentReference != null ? PaymentMethod.UPI : PaymentMethod.COD;
+        if (paymentMethod == PaymentMethod.UPI && paymentReference == null) {
+            throw new BadRequestException("Enter the UPI transaction ID, or choose cash on delivery.");
         }
 
         CartSnapshot cart = cartClient.getCurrentCart(bearerToken);
@@ -147,8 +156,8 @@ public class OrderServiceImpl implements OrderService {
         String correlationId = UUID.randomUUID().toString();
 
         Order order = Order.builder()
-                .paymentReference(request.getPaymentReference() == null || request.getPaymentReference().isBlank()
-                        ? null : request.getPaymentReference().trim())
+                .paymentMethod(paymentMethod)
+                .paymentReference(paymentMethod == PaymentMethod.UPI ? paymentReference : null)
                 .orderNumber(generateUniqueOrderNumber())
                 .userId(userId)
                 .status(OrderStatus.PENDING)
@@ -366,6 +375,7 @@ public class OrderServiceImpl implements OrderService {
                 .shippingAddress(toAddressResponse(order.getShippingAddress()))
                 .billingAddress(toAddressResponse(order.getBillingAddress()))
                 .cancelReason(order.getCancelReason())
+                .paymentMethod(order.getPaymentMethod() == null ? null : order.getPaymentMethod().name())
                 .paymentReference(order.getPaymentReference())
                 .failureReason(order.getFailureReason())
                 .dispatched(order.isDispatched())

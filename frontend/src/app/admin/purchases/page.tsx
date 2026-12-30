@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Eye, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { AdminPageHeader, RequireRole } from "@/components/admin/admin-shell";
 import { PartyPicker } from "@/components/admin/shop/party-picker";
 import { itemTitle, VariantPicker } from "@/components/admin/shop/variant-picker";
 import { AdminTable, TableMessage, Td } from "@/components/admin/table";
@@ -247,7 +247,16 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
+// Rendered only once RequireRole has the session, so "today" is never read while prerendering.
 export default function PurchasesPage() {
+  return (
+    <RequireRole roles={["ADMIN", "SELLER"]}>
+      <Purchases />
+    </RequireRole>
+  );
+}
+
+function Purchases() {
   const [from, setFrom] = useState(addDays(todayIso(), -89));
   const [to, setTo] = useState(todayIso());
   const [searchInput, setSearchInput] = useState("");

@@ -138,7 +138,7 @@ function DailyCash() {
               {(["CASH", "UPI", "CARD", "BANK_TRANSFER"] as const).map((mode) => (
                 <Card key={mode} title={mode === "BANK_TRANSFER" ? "Bank" : mode === "CASH" ? "Cash received" : `${mode} received`} value={data.unknownPaymentCount ? "Incomplete" : formatPrice(sum([amount(data.counterReceipts, mode), amount(data.accountReceipts, mode)]))} detail="Counter bills + khata payments" />
               ))}
-              <Card title="Online captured" value={online.isError ? "Unavailable" : online.data?.missingCaptureHistory ? "Incomplete" : formatPrice(online.data?.captured)} detail="Successful gateway payments; not bank settlement" />
+              <Card title="Website orders paid" value={online.isError ? "Unavailable" : online.data?.missingCaptureHistory ? "Incomplete" : formatPrice(online.data?.captured)} detail="Confirmed UPI, cash-on-delivery and gateway payments; not bank settlement" />
               <Card title="Refunds paid" value={online.isError || online.data?.missingCaptureHistory || data.unknownPaymentCount ? "Incomplete" : online.data ? formatPrice(sum([refunds ?? 0, online.data.refunded])) : "…"} detail="Counter refunds + successful online refunds" />
               <Card title="Net received" value={received === null ? "Incomplete" : formatPrice(received)} detail="All recorded receipts minus refunds; excludes test payments" />
             </div>

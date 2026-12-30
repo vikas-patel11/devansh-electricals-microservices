@@ -1,0 +1,11 @@
+{$SITE_DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:3000
+}
+
+{$API_DOMAIN} {
+	# Health, docs and internal endpoints stay private.
+	@private path /actuator* /internal* /swagger-ui* /v3/api-docs* /fallback*
+	respond @private 404
+	reverse_proxy api-gateway:8080
+}

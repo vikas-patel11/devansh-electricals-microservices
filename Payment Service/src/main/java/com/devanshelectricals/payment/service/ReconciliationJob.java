@@ -2,6 +2,7 @@ package com.devanshelectricals.payment.service;
 
 import com.devanshelectricals.common.enums.PaymentStatus;
 import com.devanshelectricals.payment.entity.Payment;
+import com.devanshelectricals.payment.enums.PaymentProvider;
 import com.devanshelectricals.payment.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,8 +29,10 @@ public class ReconciliationJob {
 
     @Scheduled(fixedDelay = 300_000, initialDelay = 120_000)
     public void reconcileStale() {
-        var stale = payments.findTop50ByStatusInAndUpdatedAtBefore(
-                EnumSet.of(PaymentStatus.UNKNOWN, PaymentStatus.PENDING), LocalDateTime.now().minusMinutes(10));
+        // Manual payments are settled by an admin; there is no provider to ask.
+        var stale = payments.findTop50ByStatusInAndProviderNotAndUpdatedAtBefore(
+                EnumSet.of(PaymentStatus.UNKNOWN, PaymentStatus.PENDING), PaymentProvider.MANUAL,
+                LocalDateTime.now().minusMinutes(10));
         for (Payment p : stale) {
             try {
                 var result = paymentService.reconcile(p.getId());

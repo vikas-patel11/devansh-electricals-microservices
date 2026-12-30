@@ -45,7 +45,8 @@ public class SecurityConfig {
                                 "/api/auth/reset-password",
                                 "/internal/**",                    // service-to-service; gated by X-Internal-Api-Key in the controller
                                 "/swagger-ui/**",                  // Swagger UI
-                                "/v3/api-docs/**"                  // OpenAPI docs
+                                "/v3/api-docs/**",                 // OpenAPI docs
+                                "/actuator/health/**"              // container health checks
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

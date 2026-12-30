@@ -1,6 +1,7 @@
 package com.devanshelectricals.payment.repository;
 
 import com.devanshelectricals.payment.entity.Payment;
+import com.devanshelectricals.payment.enums.PaymentProvider;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,8 +21,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByProviderOrderId(String providerOrderId);
 
-    java.util.List<Payment> findTop50ByStatusInAndUpdatedAtBefore(
-            java.util.Collection<com.devanshelectricals.common.enums.PaymentStatus> statuses, java.time.LocalDateTime cutoff);
+    List<Payment> findTop50ByStatusInAndProviderNotAndUpdatedAtBefore(
+            java.util.Collection<PaymentStatus> statuses, PaymentProvider provider, LocalDateTime cutoff);
 
     @Query("""
             select p.provider, sum(p.amount) from Payment p

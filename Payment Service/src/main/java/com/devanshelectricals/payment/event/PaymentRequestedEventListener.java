@@ -1,6 +1,7 @@
 package com.devanshelectricals.payment.event;
 
 import com.devanshelectricals.common.constants.AppConstants;
+import com.devanshelectricals.common.enums.PaymentMethod;
 import com.devanshelectricals.kafka.event.PaymentRequestedEvent;
 import com.devanshelectricals.payment.service.PaymentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,6 +31,8 @@ public class PaymentRequestedEventListener {
         if (!idempotencyGuard.tryMark(event.eventId().toString(), "PAYMENT_REQUESTED")) {
             return;
         }
-        paymentService.startPayment(event.orderId(), event.orderNumber(), event.userId(), event.amount(), event.correlationId());
+        paymentService.startPayment(event.orderId(), event.orderNumber(), event.userId(), event.amount(),
+                event.paymentMethod() == null ? null : PaymentMethod.valueOf(event.paymentMethod()),
+                event.correlationId());
     }
 }

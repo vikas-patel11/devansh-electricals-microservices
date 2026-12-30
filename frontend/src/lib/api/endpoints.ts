@@ -3,6 +3,7 @@ import type { Challan, ChallanDirection, ChallanInput, ConvertChallanInput } fro
 import type { CashDay, CashMovement, DailyCashSummary, DailyOnlinePayments } from "@/types/daily-cash";
 import type {
   Address,
+  PaymentMethod,
   AddressInput,
   AdminUser,
   BestSeller,
@@ -234,7 +235,13 @@ export const cartApi = {
 // ─────────────────────────────────────────────────────────────── orders
 export const orderApi = {
   checkout: (
-    input: { shippingAddressId: number; billingAddressId?: number; paymentReference?: string; expectedTotal?: number },
+    input: {
+      shippingAddressId: number;
+      billingAddressId?: number;
+      paymentMethod: PaymentMethod;
+      paymentReference?: string;
+      expectedTotal?: number;
+    },
     idempotencyKey: string,
   ) =>
     api<Order>("/api/orders/checkout", { method: "POST", body: input, headers: { "Idempotency-Key": idempotencyKey } }),
@@ -283,6 +290,8 @@ export const adminApi = {
   payment: (paymentId: number) => api<Payment>(`/api/payments/admin/${paymentId}`),
   paymentForOrder: (orderId: number) => api<Payment>(`/api/payments/order/${orderId}`),
   reconcile: (paymentId: number) => api<Payment>(`/api/payments/admin/${paymentId}/reconcile`, { method: "POST" }),
+  manualPayment: (paymentId: number, action: "confirm" | "reject" | "accept-cod" | "mark-refunded") =>
+    api<Payment>(`/api/payments/admin/${paymentId}/${action}`, { method: "POST" }),
   refund: (paymentId: number, amount: number | undefined, reason: string) =>
     api<Payment>(`/api/payments/admin/${paymentId}/refund`, { method: "POST", body: { amount, reason } }),
   // shipping

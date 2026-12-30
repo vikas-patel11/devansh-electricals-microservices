@@ -39,14 +39,19 @@ export function OrderDetail({ orderId }: { orderId: number }) {
     queryKey: ["order", orderId],
     queryFn: () => orderApi.get(orderId),
     // The saga runs asynchronously (reservation → payment → confirmation): poll while it's moving.
-    refetchInterval: (q) => (q.state.data && (ORDER_IN_FLIGHT.includes(q.state.data.status) || awaitingPayment) ? 3000 : false),
+    // PAYMENT_PROCESSING can wait hours for the shop to check the money, so it is polled slowly.
+    refetchInterval: (q) => {
+      if (awaitingPayment) return 3000;
+      const s = q.state.data?.status;
+      return s && ORDER_IN_FLIGHT.includes(s) ? (s === "PAYMENT_PROCESSING" ? 30_000 : 3000) : false;
+    },
   });
   const status = order.data?.status;
   const payment = useQuery({
     queryKey: ["order-payment", orderId],
     queryFn: () => orNull(paymentApi.forOrder(orderId)),
     enabled: Boolean(status),
-    refetchInterval: status && ORDER_IN_FLIGHT.includes(status) ? 3000 : false,
+    refetchInterval: status && ORDER_IN_FLIGHT.includes(status) ? (status === "PAYMENT_PROCESSING" ? 30_000 : 3000) : false,
   });
   const shipment = useQuery({
     queryKey: ["order-shipment", orderId],
@@ -93,7 +98,7 @@ export function OrderDetail({ orderId }: { orderId: number }) {
           <PartyPopper className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
           <div className="text-sm">
             <p className="font-bold text-ink">Thank you! Your order {o.orderNumber} has been placed.</p>
-            <p className="text-subtle">We&apos;re reserving your items and processing payment — this page updates automatically.</p>
+            <p className="text-subtle">We&apos;re reserving your items — this page updates automatically.</p>
           </div>
         </div>
       )}
@@ -148,9 +153,13 @@ export function OrderDetail({ orderId }: { orderId: number }) {
         onOpenChange={setConfirmCancel}
         title="Cancel this order?"
         description={
-          o.status === "CONFIRMED" || o.status === "PAYMENT_PROCESSING"
-            ? "Your reserved items will be released and your payment refunded to the original method."
-            : "Your reserved items will be released. You haven't been charged for this order."
+          o.paymentMethod === "COD"
+            ? "Your reserved items will be released. Any cash you've already paid will be refunded by the shop."
+            : payment.data?.provider === "MANUAL"
+              ? "Your reserved items will be released. If you've already paid, the shop will send your refund."
+              : o.status === "CONFIRMED" || o.status === "PAYMENT_PROCESSING"
+                ? "Your reserved items will be released and your payment refunded to the original method."
+                : "Your reserved items will be released. You haven't been charged for this order."
         }
         confirmLabel="Cancel order"
         destructive

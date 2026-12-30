@@ -5,7 +5,7 @@ import { CheckCircle2, Loader2, Minus, Plus, Printer, ReceiptText, Trash2 } from
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { AdminPageHeader, RequireRole } from "@/components/admin/admin-shell";
 import { printBill } from "@/components/admin/shop/bill-receipt";
 import { PartyPicker } from "@/components/admin/shop/party-picker";
 import { useShopSettings } from "@/components/admin/shop/use-shop-settings";
@@ -47,7 +47,16 @@ const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
 
 const toNum = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
+// Rendered only once RequireRole has the session, so "today" is never read while prerendering.
 export default function CounterBillingPage() {
+  return (
+    <RequireRole roles={["ADMIN", "SELLER"]}>
+      <CounterBilling />
+    </RequireRole>
+  );
+}
+
+function CounterBilling() {
   const qc = useQueryClient();
   const [lines, setLines] = useState<Line[]>([]);
   const [customerName, setCustomerName] = useState("");

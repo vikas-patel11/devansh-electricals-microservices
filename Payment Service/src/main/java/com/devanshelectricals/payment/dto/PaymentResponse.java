@@ -16,6 +16,8 @@ public class PaymentResponse {
     private BigDecimal amount;
     private String status;
     private String provider;
+    private String paymentMethod;
+    private boolean codAccepted;
     private String providerPaymentId;
     /** Razorpay order id — the storefront hands this to Razorpay Checkout to collect payment. Null for MOCK. */
     private String providerOrderId;

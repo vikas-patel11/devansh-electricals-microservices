@@ -5,6 +5,7 @@ import { Loader2, RefreshCw, Send, Truck, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field, NativeSelect } from "@/components/common/form-controls";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -127,13 +128,45 @@ export function ShipmentActions({ shipment, onChanged }: { shipment: Shipment; o
   );
 }
 
+/** What the shop can do by hand on a payment or refund that no gateway settles. */
+function manualActions(payment: Payment) {
+  const amount = formatPrice(payment.amount);
+  if (payment.status === "REFUND_PENDING" && payment.provider !== "RAZORPAY") {
+    return [{ action: "mark-refunded" as const, label: "Mark refunded", text: "Only do this after you have sent the refund to the customer." }];
+  }
+  if (payment.provider !== "MANUAL" || payment.status !== "PENDING") return [];
+  const reject = {
+    action: "reject" as const,
+    label: payment.paymentMethod === "COD" ? "Reject order" : "Not received",
+    text: "The order is marked as failed and its stock is released. This can't be undone.",
+  };
+  if (payment.paymentMethod !== "COD") {
+    return [{ action: "confirm" as const, label: "Money received", text: `Check your bank or UPI statement shows ${amount}. The order is then confirmed — or, if it was cancelled, a refund is recorded for you to send.` }, reject];
+  }
+  if (!payment.codAccepted) {
+    return [{ action: "accept-cod" as const, label: "Accept order", text: `The order is confirmed for shipping. Collect ${amount} in cash on delivery.` }, reject];
+  }
+  return [{ action: "confirm" as const, label: "Cash received", text: `Confirm that you have collected ${amount} in cash.` }];
+}
+
 export function PaymentActions({ payment, onChanged }: { payment: Payment; onChanged: (p: Payment) => void }) {
   const qc = useQueryClient();
   const [refundOpen, setRefundOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<ReturnType<typeof manualActions>[number] | null>(null);
 
+  const manual = useMutation({
+    mutationFn: (action: NonNullable<typeof chosen>["action"]) => adminApi.manualPayment(payment.id, action),
+    onSuccess: (p) => {
+      toast.success("Payment updated");
+      onChanged(p);
+      qc.invalidateQueries({ queryKey: ["admin-order"] });
+    },
+    onError: (e) => applyServerErrors(e),
+    onSettled: () => setChosen(null),
+  });
   const reconcile = useMutation({
     mutationFn: () => adminApi.reconcile(payment.id),
     onSuccess: (p) => {
@@ -146,16 +179,39 @@ export function PaymentActions({ payment, onChanged }: { payment: Payment; onCha
   const refund = useMutation({
     mutationFn: () => adminApi.refund(payment.id, amount ? Number(amount) : undefined, reason),
     onSuccess: (p) => {
-      toast.success(p.status === "REFUNDED" ? "Refund completed" : "Refund submitted to the provider");
+      toast.success(
+        p.status === "REFUNDED"
+          ? "Refund completed"
+          : p.provider === "MANUAL"
+            ? "Refund recorded — send the money, then choose Mark refunded"
+            : "Refund submitted to the provider",
+      );
       setRefundOpen(false);
       onChanged(p);
     },
     onError: (e) => setError(applyServerErrors(e)),
   });
 
-  const canReconcile = payment.status === "UNKNOWN" || payment.status === "PENDING" || payment.status === "INITIATED";
+  const canReconcile =
+    payment.provider !== "MANUAL" && (payment.status === "UNKNOWN" || payment.status === "PENDING" || payment.status === "INITIATED");
   return (
     <div className="flex flex-wrap gap-2">
+      {manualActions(payment).map((m) => (
+        <Button key={m.action} size="sm" variant={m.action === "reject" ? "outline" : "default"} onClick={() => setChosen(m)}>
+          {m.label}
+        </Button>
+      ))}
+      <ConfirmDialog
+        open={chosen !== null}
+        onOpenChange={(open) => !open && setChosen(null)}
+        title={`${chosen?.label ?? ""}?`}
+        description={chosen?.text ?? ""}
+        confirmLabel={chosen?.label}
+        cancelLabel="Go back"
+        destructive={chosen?.action === "reject"}
+        pending={manual.isPending}
+        onConfirm={() => chosen && manual.mutate(chosen.action)}
+      />
       {canReconcile && (
         <Button size="sm" variant="outline" disabled={reconcile.isPending} onClick={() => reconcile.mutate()}>
           {reconcile.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />} Check with provider

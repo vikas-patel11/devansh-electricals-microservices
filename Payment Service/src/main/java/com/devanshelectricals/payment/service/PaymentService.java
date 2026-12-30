@@ -1,5 +1,6 @@
 package com.devanshelectricals.payment.service;
 
+import com.devanshelectricals.common.enums.PaymentMethod;
 import com.devanshelectricals.payment.dto.PaymentResponse;
 
 import java.math.BigDecimal;
@@ -7,7 +8,19 @@ import java.math.BigDecimal;
 public interface PaymentService {
 
     /** Kafka entry point: Order Service asked for payment on a stock-reserved order. */
-    void startPayment(Long orderId, String orderNumber, Long userId, BigDecimal amount, String correlationId);
+    void startPayment(Long orderId, String orderNumber, Long userId, BigDecimal amount, PaymentMethod method, String correlationId);
+
+    /** Admin: the money for a manual payment (UPI transfer or COD cash) has arrived. */
+    PaymentResponse confirmReceived(Long paymentId);
+
+    /** Admin: the money for a manual payment never arrived; fails the order. */
+    PaymentResponse rejectUnreceived(Long paymentId);
+
+    /** Admin: ship a cash-on-delivery order now and collect the cash later. */
+    PaymentResponse acceptCashOnDelivery(Long paymentId);
+
+    /** Admin: a pending manual refund has been sent to the customer. */
+    PaymentResponse markRefunded(Long paymentId);
 
     /**
      * Provider webhook entry point. Returns normally (→ HTTP 200) for duplicates

@@ -15,7 +15,8 @@ public interface RefundRepository extends JpaRepository<Refund, Long> {
 
     @Query("""
             select p.provider, sum(r.amount) from Refund r, Payment p
-            where r.paymentId = p.id and r.status = 'SUCCESS' and r.createdAt >= :from and r.createdAt < :to
+            where r.paymentId = p.id and r.status = 'SUCCESS'
+              and coalesce(r.completedAt, r.createdAt) >= :from and coalesce(r.completedAt, r.createdAt) < :to
             group by p.provider
             """)
     List<Object[]> successfulByProvider(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

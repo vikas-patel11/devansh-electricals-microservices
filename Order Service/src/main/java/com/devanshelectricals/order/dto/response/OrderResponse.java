@@ -22,6 +22,7 @@ public class OrderResponse {
     private AddressResponse shippingAddress;
     private AddressResponse billingAddress;
     private String cancelReason;
+    private String paymentMethod;
     private String paymentReference;
     private String failureReason;
     private boolean dispatched;
