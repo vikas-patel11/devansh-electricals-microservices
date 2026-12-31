@@ -198,9 +198,9 @@ async function fullFlow() {
   await waitOrder(customer, order.orderId, "CANCELLED", "COD cancelled");
   await waitPayment(admin, order.orderId, "FAILED", "COD cancelled");
 
-  // One delivered and one confirmed-then-cancelled order left stock; the other two were released.
-  await waitFor("stock is 8 available, 0 reserved", () =>
-    sql("devansh_inventory", `select available_quantity, reserved_quantity from inventory_items where variant_id=${variant}`) === "8|0");
+  // Only the delivered order's unit is gone: cancelled and rejected orders put theirs back, even after confirmation.
+  await waitFor("stock is 9 available, 0 reserved", () =>
+    sql("devansh_inventory", `select available_quantity, reserved_quantity from inventory_items where variant_id=${variant}`) === "9|0");
 
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const daily = await admin.api("GET", `/api/payments/admin/daily?date=${today}`);
