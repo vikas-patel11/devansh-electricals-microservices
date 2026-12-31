@@ -1,0 +1,8 @@
+# CI only: point email at nothing, so the test never contacts a real mail provider.
+services:
+  user-service:
+    environment:
+      MAIL_HOST: 127.0.0.1
+  notification-service:
+    environment:
+      MAIL_HOST: 127.0.0.1
